@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, CalendarDays, FileSignature, PartyPopper } from 'lucide-react';
+import { AlertTriangle, ArrowDownCircle, ArrowUpCircle, CalendarClock, CalendarDays, FileSignature, PartyPopper } from 'lucide-react';
 import { contractTotal, useStore } from '../lib/store';
 import { brl, dateBR, plusDaysISO, todayISO } from '../lib/format';
 import { Badge, Card, Empty, PageHeader, Stat } from '../components/ui';
@@ -7,7 +7,7 @@ import { Badge, Card, Empty, PageHeader, Stat } from '../components/ui';
 const daysUntil = (iso: string) => Math.round((new Date(`${iso}T12:00:00`).getTime() - new Date(`${todayISO()}T12:00:00`).getTime()) / 86400000);
 
 export default function Dashboard() {
-  const { contracts, receivables, payables, clientById, canFinance } = useStore();
+  const { contracts, receivables, payables, appointments, clientById, canFinance } = useStore();
   const t = todayISO();
   const ym = t.slice(0, 7);
   const active = contracts.filter((k) => k.status !== 'Cancelado');
@@ -24,6 +24,10 @@ export default function Dashboard() {
   const payMonth = payOpen.filter((r) => r.due.startsWith(ym));
   const soon = [...recOpen.map((r) => ({ ...r, k: 'rec' as const })), ...payOpen.map((r) => ({ ...r, k: 'pay' as const }))]
     .filter((r) => r.due <= plusDaysISO(7)).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 12);
+
+  const appts = appointments.filter((a) => !a.done && a.date >= t && a.date <= plusDaysISO(7))
+    .sort((a, b) => (a.date + (a.start || '00')).localeCompare(b.date + (b.start || '00')));
+  const lateAppts = appointments.filter((a) => !a.done && a.date < t);
 
   return (
     <>
@@ -102,6 +106,22 @@ export default function Dashboard() {
           </Card>
         )}
       </div>
+
+      <Card title="Compromissos dos próximos 7 dias" icon={<CalendarClock className="h-5 w-5 text-accent" />} className="mt-4"
+        action={<Link to="/agenda" className="text-sm font-semibold text-primary">Abrir agenda</Link>}>
+        {lateAppts.length > 0 && <p className="mb-3 rounded-md bg-warn/10 px-3 py-2 text-sm text-warn">{lateAppts.length} compromisso(s) de dias anteriores ainda não marcados como concluídos.</p>}
+        {appts.length ? (
+          <ul className="grid gap-x-6 divide-y divide-line text-sm md:grid-cols-2 md:divide-y-0">
+            {appts.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 py-2 md:border-b md:border-line">
+                <span className={`w-20 shrink-0 text-xs ${a.date === t ? 'font-semibold text-primary' : 'text-muted'}`}>{a.date === t ? 'Hoje' : dateBR(a.date).slice(0, 5)} {a.start}</span>
+                <span className="min-w-0 flex-1 truncate">{a.title}</span>
+                <span className="rounded-full bg-accent/10 px-2 py-0.5 text-xs text-[#7a5414]">{a.kind}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <Empty>Nenhum compromisso nos próximos 7 dias.</Empty>}
+      </Card>
     </>
   );
 }

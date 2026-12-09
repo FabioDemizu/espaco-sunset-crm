@@ -11,7 +11,7 @@ mas com **projeto Supabase e projeto Vercel próprios**: os dados ficam totalmen
 | Tela | O que faz |
 |---|---|
 | Painel | Próximos eventos, orçamentos em aberto, a receber e a pagar do mês, contas vencendo |
-| Agenda de Eventos | Calendário do mês com todos os eventos (cor por situação) e, se ligada, a agenda do Google. Evento do Google vira contrato com um clique |
+| Agenda | Calendário (mês ou lista) com eventos, compromissos (visitas, degustações, reuniões, lembretes), vencimentos de contas a pagar/receber e, se ligada, a agenda do Google. O "+" de cada dia lança compromisso, evento ou conta |
 | Contratos | Cliente, evento, serviços, desconto, parcelas, cláusulas e **PDF do contrato**. Avisa se já existe evento na mesma data |
 | Clientes | Cadastro PF/PJ, contratos do cliente e financeiro do cliente, botão de WhatsApp |
 | Contas a Receber | Parcelas dos contratos (geradas sozinhas quando o contrato fica **Assinado**) e outros recebimentos |
@@ -71,3 +71,8 @@ A chave *service_role* fica só no servidor (`api/users.js`); nunca coloque ela 
 
 O servidor (`api/calendar.js`) busca a agenda no Google a cada vez que a tela Agenda abre. O Google pode levar alguns
 minutos para refletir mudanças nesse endereço.
+
+## Compromissos na agenda
+
+Rode uma vez no Supabase o arquivo `supabase/003_compromissos.sql` (cria a tabela de compromissos).
+Até rodar, o resto do sistema funciona normalmente; só não dá para salvar compromissos.

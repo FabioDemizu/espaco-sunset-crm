@@ -97,6 +97,26 @@ export interface Payable {
   notes?: string;
 }
 
+export const APPOINTMENT_KINDS = ['Visita', 'Degustação', 'Reunião', 'Montagem', 'Fornecedor', 'Lembrete', 'Pessoal', 'Outro'] as const;
+
+/** Compromisso da agenda (visita ao espaço, degustação, reunião, lembrete…). */
+export interface Appointment {
+  id: string;
+  title: string;
+  kind: string;
+  date: string;
+  /** Vazio = o dia inteiro. */
+  start: string;
+  end: string;
+  clientId?: string;
+  contractId?: string;
+  /** Responsável (nome de quem vai cuidar). */
+  assignee?: string;
+  notes?: string;
+  done?: boolean;
+  createdBy?: string;
+}
+
 export interface Company {
   name: string;
   legalName: string;
@@ -116,11 +136,12 @@ export interface Data {
   contracts: Contract[];
   receivables: Receivable[];
   payables: Payable[];
+  appointments: Appointment[];
   company: Company;
 }
 
-export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables';
-export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables'];
+export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables' | 'appointments';
+export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments'];
 
 export type DueStatus = 'Pago' | 'Vencido' | 'Vence hoje' | 'A vencer';
 

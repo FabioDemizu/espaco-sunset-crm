@@ -58,6 +58,7 @@ create table if not exists public.suppliers   (id text primary key, data jsonb n
 create table if not exists public.contracts   (id text primary key, data jsonb not null, updated_at timestamptz not null default now());
 create table if not exists public.receivables (id text primary key, data jsonb not null, updated_at timestamptz not null default now());
 create table if not exists public.payables    (id text primary key, data jsonb not null, updated_at timestamptz not null default now());
+create table if not exists public.appointments (id text primary key, data jsonb not null, updated_at timestamptz not null default now());
 create table if not exists public.settings    (key text primary key, value jsonb not null, updated_at timestamptz not null default now());
 
 alter table public.clients     enable row level security;
@@ -65,10 +66,12 @@ alter table public.suppliers   enable row level security;
 alter table public.contracts   enable row level security;
 alter table public.receivables enable row level security;
 alter table public.payables    enable row level security;
+alter table public.appointments enable row level security;
 alter table public.settings    enable row level security;
 
 -- Regras de acesso
 --   Clientes, fornecedores e contratos: toda a equipe ativa lê e grava; só a Diretoria apaga.
+--   Compromissos da agenda: toda a equipe ativa lê, grava e apaga.
 --   Contas a receber e a pagar: só Financeiro e Diretoria.
 --   Configurações (dados da empresa e cláusulas do contrato): todos leem, só a Diretoria altera.
 do $$
@@ -84,6 +87,8 @@ begin
     execute format('drop policy if exists "diretoria apaga" on public.%I', t);
     execute format('create policy "diretoria apaga" on public.%I for delete using (public.is_diretoria())', t);
   end loop;
+  execute 'drop policy if exists "equipe tudo" on public.appointments';
+  execute 'create policy "equipe tudo" on public.appointments for all using (public.is_active_user()) with check (public.is_active_user())';
   foreach t in array array['receivables', 'payables'] loop
     execute format('drop policy if exists "financeiro tudo" on public.%I', t);
     execute format('create policy "financeiro tudo" on public.%I for all using (public.is_finance()) with check (public.is_finance())', t);
@@ -100,7 +105,7 @@ create policy "diretoria altera config" on public.settings for all using (public
 do $$
 declare t text;
 begin
-  foreach t in array array['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'settings'] loop
+  foreach t in array array['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments', 'settings'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;

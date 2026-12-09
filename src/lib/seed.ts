@@ -72,6 +72,11 @@ export function demoData(): Data {
       { id: 'k1:p2', contractId: 'k1', clientId: 'c1', description: 'Contrato nº 1 · Parcela 2', due: d(10), amount: 8000 },
       { id: 'k1:p3', contractId: 'k1', clientId: 'c1', description: 'Contrato nº 1 · Parcela 3', due: d(40), amount: 8000 },
     ],
+    appointments: [
+      { id: 'a1', title: 'Visita ao espaço · casal Souza', kind: 'Visita', date: d(2), start: '15:00', end: '16:00', assignee: 'Comercial Sunset' },
+      { id: 'a2', title: 'Degustação buffet · Ana & Pedro', kind: 'Degustação', date: d(6), start: '19:00', end: '21:00', clientId: 'c1', contractId: 'k1' },
+      { id: 'a3', title: 'Revisar extintores', kind: 'Lembrete', date: d(0), start: '', end: '' },
+    ],
     payables: [
       { id: 'pg1', supplierId: 's1', contractId: 'k1', category: 'Buffet', description: 'Buffet casamento Ana & Pedro (sinal)', due: d(3), amount: 6000 },
       { id: 'pg2', payee: 'Companhia de Energia', category: 'Energia', description: 'Conta de luz', due: d(-2), amount: 1450 },

@@ -6,14 +6,14 @@ import { brl, dateBR, plusDaysISO, todayISO } from '../lib/format';
 import { PAY_METHODS, PAYABLE_CATEGORIES, type Payable, type Receivable } from '../lib/types';
 import { Badge, Confirm, Empty, Field, Input, Modal, NumberInput, PageHeader, Search, Select, Stat, TextArea } from '../components/ui';
 
-type Kind = 'receber' | 'pagar';
-type Entry = Receivable & Payable;
+export type Kind = 'receber' | 'pagar';
+export type Entry = Receivable & Payable;
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const month = (iso: string) => iso.slice(0, 7);
 const monthLabel = (ym: string) => { const t = new Date(`${ym}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); };
 
-function EntryForm({ kind, initial, isNew, onDone }: { kind: Kind; initial: Entry; isNew: boolean; onDone: () => void }) {
+export function EntryForm({ kind, initial, isNew, onDone }: { kind: Kind; initial: Entry; isNew: boolean; onDone: () => void }) {
   const { save, clients, suppliers, contracts, clientById } = useStore();
   const [e, setE] = useState<Entry>(initial);
   const [repeat, setRepeat] = useState(1);
@@ -90,7 +90,7 @@ function EntryForm({ kind, initial, isNew, onDone }: { kind: Kind; initial: Entr
   );
 }
 
-function PayModal({ kind, entry, onDone }: { kind: Kind; entry: Entry; onDone: () => void }) {
+export function PayModal({ kind, entry, onDone }: { kind: Kind; entry: Entry; onDone: () => void }) {
   const { save } = useStore();
   const [date, setDate] = useState(todayISO());
   const [amount, setAmount] = useState(entry.amount);

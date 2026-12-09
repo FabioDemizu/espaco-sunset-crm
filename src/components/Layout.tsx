@@ -16,7 +16,7 @@ const FINANCE: Role[] = ['Financeiro', 'Diretoria'];
 
 export const NAV: NavItem[] = [
   { to: '/', label: 'Painel', icon: LayoutDashboard, title: 'Painel' },
-  { to: '/agenda', label: 'Agenda de Eventos', icon: CalendarDays, title: 'Agenda de Eventos', section: 'Comercial' },
+  { to: '/agenda', label: 'Agenda', icon: CalendarDays, title: 'Agenda', section: 'Comercial' },
   { to: '/contratos', label: 'Contratos', icon: FileSignature, title: 'Contratos', section: 'Comercial' },
   { to: '/clientes', label: 'Clientes', icon: Users, title: 'Clientes', section: 'Comercial' },
   { to: '/contas-receber', label: 'Contas a Receber', icon: CalendarCheck, roles: FINANCE, title: 'Contas a Receber', section: 'Financeiro' },
