@@ -12,6 +12,8 @@ export interface DataBackend {
   mode: 'supabase' | 'local';
   load(): Promise<Data>;
   save(table: Table, row: { id: string }): Promise<void>;
+  /** Grava várias linhas de uma vez (importações). */
+  saveMany(table: Table, rows: { id: string }[]): Promise<void>;
   remove(table: Table, id: string): Promise<void>;
   saveCompany(c: Company): Promise<void>;
   subscribe(onChange: () => void): () => void;
@@ -37,6 +39,13 @@ class LocalData implements DataBackend {
     const list = d[table] as { id: string }[];
     const i = list.findIndex((x) => x.id === row.id);
     if (i >= 0) list[i] = row; else list.push(row);
+    this.write(d);
+  }
+  async saveMany(table: Table, rows: { id: string }[]) {
+    const d = this.read();
+    const list = d[table] as { id: string }[];
+    const at = new Map(list.map((x, i) => [x.id, i]));
+    for (const row of rows) { const i = at.get(row.id); if (i !== undefined) list[i] = row; else { at.set(row.id, list.length); list.push(row); } }
     this.write(d);
   }
   async remove(table: Table, id: string) {
@@ -91,6 +100,15 @@ class SupabaseData implements DataBackend {
     const sb = await this.client;
     const { error } = await sb.from(table).upsert({ id: row.id, data: row, updated_at: new Date().toISOString() });
     if (error) throw new Error(friendly(error));
+  }
+
+  async saveMany(table: Table, rows: { id: string }[]) {
+    const sb = await this.client;
+    const now = new Date().toISOString();
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await sb.from(table).upsert(rows.slice(i, i + 500).map((row) => ({ id: row.id, data: row, updated_at: now })));
+      if (error) throw new Error(friendly(error));
+    }
   }
 
   async remove(table: Table, id: string) {

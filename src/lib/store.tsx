@@ -18,6 +18,8 @@ interface Store extends Data {
   role: Role;
   canFinance: boolean;
   save: <T extends Table>(table: T, row: Row<T>) => void;
+  /** Grava muitas linhas de uma vez (importação); devolve quando terminou. */
+  saveMany: <T extends Table>(table: T, rows: Row<T>[]) => Promise<void>;
   remove: (table: Table, id: string) => void;
   saveCompany: (c: Company) => Promise<void>;
   clientById: (id?: string) => Client | undefined;
@@ -76,6 +78,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return { ...d, [table]: next };
         });
         run(dataBackend.save(table, row));
+      },
+      saveMany: async (table, rows) => {
+        setData((d) => {
+          const byId = new Map(rows.map((r) => [r.id, r]));
+          const list = (d[table] as { id: string }[]).map((x) => byId.get(x.id) ?? x);
+          const have = new Set(list.map((x) => x.id));
+          return { ...d, [table]: [...list, ...rows.filter((r) => !have.has(r.id))] };
+        });
+        saving.current++;
+        try { await dataBackend.saveMany(table, rows); }
+        finally { saving.current--; if (!saving.current) reload(); }
       },
       remove: (table, id) => {
         setData((d) => ({ ...d, [table]: (d[table] as { id: string }[]).filter((x) => x.id !== id) }));

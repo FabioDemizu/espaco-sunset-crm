@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { contractTotal, useStore } from '../lib/store';
 import { brl, todayISO } from '../lib/format';
-import { Card, Empty, PageHeader, Select } from '../components/ui';
+import { FileSpreadsheet } from 'lucide-react';
+import { Card, Empty, Modal, PageHeader, Select } from '../components/ui';
+import ImportCaixa from '../components/ImportCaixa';
 
 const monthLabel = (ym: string) => new Date(`${ym}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }).replace('.', '');
 const addMonths = (ym: string, n: number) => { const d = new Date(`${ym}-15T12:00:00`); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 7); };
@@ -11,6 +13,8 @@ export default function FluxoCaixa() {
   const { receivables, payables, contracts } = useStore();
   const now = todayISO().slice(0, 7);
   const [from, setFrom] = useState(addMonths(now, -2));
+  const [imp, setImp] = useState(false);
+  const [msg, setMsg] = useState('');
   const months = Array.from({ length: 6 }, (_, i) => addMonths(from, i));
 
   const rows = useMemo(() => months.map((m) => {
@@ -43,8 +47,15 @@ export default function FluxoCaixa() {
   return (
     <>
       <PageHeader title="Fluxo de Caixa" subtitle="Previsto (pelo vencimento) e realizado (pela data do pagamento), mês a mês"
-        action={<Select className="w-auto" value={from} onChange={(e) => setFrom(e.target.value)}
-          options={Array.from({ length: 25 }, (_, i) => addMonths(now, i - 12)).map((m) => ({ value: m, label: `A partir de ${monthLabel(m)}` }))} />} />
+        action={<div className="flex flex-wrap gap-2">
+          <button className="btn-outline" onClick={() => setImp(true)}><FileSpreadsheet className="h-4 w-4" /> Importar planilha de caixa</button>
+          <Select className="w-auto" value={from} onChange={(e) => setFrom(e.target.value)}
+            options={Array.from({ length: 25 }, (_, i) => addMonths(now, i - 12)).map((m) => ({ value: m, label: `A partir de ${monthLabel(m)}` }))} />
+        </div>} />
+      {msg && <p className="mb-4 rounded-md bg-ok/10 px-3 py-2 text-sm text-ok" role="status">{msg}</p>}
+      <Modal open={imp} size="wide" title="Importar planilha de caixa" onClose={() => setImp(false)}>
+        {imp && <ImportCaixa onDone={(m) => { setImp(false); if (m) setMsg(m); }} />}
+      </Modal>
 
       <Card title="Entradas × saídas previstas" className="mb-4">
         <div className="flex h-48 items-end gap-3">

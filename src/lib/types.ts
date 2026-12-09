@@ -12,7 +12,8 @@ export const PAY_METHODS = ['PIX', 'Boleto', 'Transferência', 'Cartão de créd
 
 export const PAYABLE_CATEGORIES = [
   'Buffet', 'Bebidas', 'Decoração', 'Som e Iluminação', 'Fotografia', 'Equipe / Diárias', 'Limpeza', 'Segurança',
-  'Aluguel', 'Energia', 'Água', 'Internet / Telefone', 'Manutenção', 'Impostos', 'Salários', 'Marketing', 'Outros',
+  'Aluguel', 'Energia', 'Água', 'Internet / Telefone', 'Manutenção', 'Materiais / Compras', 'Impostos', 'Contabilidade', 'Salários',
+  'Marketing', 'Retiradas / Empréstimos', 'Outros',
 ] as const;
 
 export interface Client {
