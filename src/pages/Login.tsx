@@ -7,13 +7,11 @@ import { Field, Input } from '../components/ui';
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-bg lg:flex-row">
-      <div className="relative flex flex-col overflow-hidden bg-[#1e181c] text-white lg:w-[46%]">
-        <div className="pointer-events-none absolute -bottom-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-gradient-to-b from-amber-400 via-primary to-accent opacity-80 blur-2xl" aria-hidden="true" />
-        <div className="relative flex flex-1 flex-col justify-center gap-6 px-8 pb-10 pt-10 lg:px-14">
-          <p className="font-display text-sm font-semibold uppercase tracking-[0.35em] text-white/60">Espaço</p>
-          <p className="-mt-4 font-display text-5xl font-bold lg:text-6xl">Sunset</p>
-          <p className="hidden max-w-sm text-sm text-white/70 lg:block">Clientes, contratos, agenda de eventos, contas a pagar e a receber num lugar só.</p>
-        </div>
+      <div className="relative flex flex-col items-center justify-center overflow-hidden bg-side px-8 py-10 text-white lg:w-[46%] lg:px-14">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_115%,rgba(214,160,66,0.28),transparent_60%)]" aria-hidden="true" />
+        <img src="/brand/logo-dourado.png" alt="Espaço Sunset · Festas e Eventos" className="relative h-auto w-[240px] lg:w-[380px]" />
+        <div className="sunset relative mt-8 hidden h-px w-48 opacity-70 lg:block" aria-hidden="true" />
+        <p className="relative mt-6 hidden max-w-sm text-center text-sm text-white/60 lg:block">Clientes, contratos, agenda de eventos, contas a pagar e a receber num lugar só.</p>
       </div>
       <div className="flex flex-1 flex-col items-center justify-center p-4 sm:p-8">
         <div className="w-full max-w-sm">{children}</div>

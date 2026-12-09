@@ -2,17 +2,31 @@ import type { Client, Company, Contract } from './types';
 import { contractTotal } from './store';
 import { brl, dateBR } from './format';
 
-/** Valor por extenso não é necessário: o contrato mostra os números e as parcelas. */
+/** Logo (dourado sobre preto) para o cabeçalho do PDF. */
+async function loadLogo(): Promise<string | null> {
+  try {
+    const blob = await (await fetch('/brand/logo-pdf.jpg')).blob();
+    return await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => ok(null); r.readAsDataURL(blob); });
+  } catch { return null; }
+}
+
 export async function contractPdf(k: Contract, client: Client | undefined, company: Company) {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const W = 210, M = 18, CW = W - M * 2;
   let y = 0;
 
-  const header = () => {
-    doc.setFillColor(234, 88, 48); doc.rect(0, 0, W, 4, 'F');
-    doc.setFillColor(190, 50, 110); doc.rect(W * 0.66, 0, W * 0.34, 4, 'F');
-    y = 16;
+  const logo = await loadLogo();
+  const header = (first = false) => {
+    if (first) {
+      doc.setFillColor(14, 12, 10); doc.rect(0, 0, W, 34, 'F');
+      if (logo) doc.addImage(logo, 'JPEG', W / 2 - 24, 3, 48, 29.6);
+      doc.setFillColor(214, 160, 66); doc.rect(0, 34, W, 0.8, 'F');
+      y = 46;
+    } else {
+      doc.setFillColor(214, 160, 66); doc.rect(0, 0, W, 1.5, 'F');
+      y = 16;
+    }
   };
   const ensure = (h: number) => { if (y + h > 280) { doc.addPage(); header(); } };
   const text = (t: string, size = 10, style: 'normal' | 'bold' = 'normal', gap = 1.5) => {
@@ -22,8 +36,8 @@ export async function contractPdf(k: Contract, client: Client | undefined, compa
   };
   const space = (h = 3) => { y += h; };
 
-  header();
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
+  header(true);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
   doc.text('CONTRATO DE PRESTAÇÃO DE SERVIÇOS PARA EVENTO', W / 2, y, { align: 'center' }); y += 7;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
   doc.text(`Contrato nº ${k.number}`, W / 2, y, { align: 'center' }); y += 10;
@@ -58,7 +72,7 @@ export async function contractPdf(k: Contract, client: Client | undefined, compa
   space(1);
   doc.setFontSize(9); doc.setFont('helvetica', 'bold');
   ensure(8);
-  doc.setFillColor(246, 240, 236); doc.rect(M, y - 4, CW, 6, 'F');
+  doc.setFillColor(245, 240, 230); doc.rect(M, y - 4, CW, 6, 'F');
   doc.text('Descrição', M + 2, y); doc.text('Qtd', M + CW - 62, y, { align: 'right' });
   doc.text('Valor unit.', M + CW - 32, y, { align: 'right' }); doc.text('Total', M + CW - 2, y, { align: 'right' });
   y += 6; doc.setFont('helvetica', 'normal');
@@ -71,7 +85,7 @@ export async function contractPdf(k: Contract, client: Client | undefined, compa
     doc.text(brl(i.qty * i.price), M + CW - 2, y, { align: 'right' });
     y += lines.length * 4.5 + 1.5;
   }
-  doc.setDrawColor(234, 226, 222); doc.line(M, y - 2, M + CW, y - 2); y += 2;
+  doc.setDrawColor(214, 160, 66); doc.line(M, y - 2, M + CW, y - 2); y += 2;
   if (k.discount) { doc.text(`Desconto: - ${brl(k.discount)}`, M + CW - 2, y, { align: 'right' }); y += 5; }
   doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
   doc.text(`VALOR TOTAL: ${brl(contractTotal(k))}`, M + CW - 2, y, { align: 'right' }); y += 8;
@@ -108,7 +122,7 @@ export async function contractPdf(k: Contract, client: Client | undefined, compa
 
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {
-    doc.setPage(p); doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.setTextColor(115, 106, 112);
+    doc.setPage(p); doc.setFontSize(8); doc.setFont('helvetica', 'normal'); doc.setTextColor(117, 108, 96);
     doc.text(`${company.name} · Contrato nº ${k.number} · página ${p} de ${pages}`, W / 2, 290, { align: 'center' });
     doc.setTextColor(0, 0, 0);
   }

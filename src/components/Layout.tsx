@@ -40,7 +40,7 @@ export function canSee(role: Role, hidden: string[] | undefined, to: string) {
 const matches = (to: string, pathname: string) => (to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`));
 
 export function Logo({ className }: { className?: string }) {
-  return <img src="/logo.svg" alt="Espaço Sunset" className={className} />;
+  return <img src="/brand/logo-dourado.png" alt="Espaço Sunset · Festas e Eventos" className={className} />;
 }
 
 function ScreenLock({ children }: { children: React.ReactNode }) {
@@ -67,39 +67,39 @@ function Sidebar({ onNav, onPassword }: { onNav?: () => void; onPassword: () => 
   const navigate = useNavigate();
   const items = NAV.filter((n) => canSee(role, user?.hidden, n.to));
   return (
-    <div className="flex h-full flex-col border-r border-line bg-side text-fg/75">
-      <div className="px-6 pb-4 pt-5"><Logo className="h-11 w-auto" /></div>
-      <div className="sunset h-1" aria-hidden="true" />
+    <div className="flex h-full flex-col bg-side text-white/70">
+      <div className="flex justify-center px-6 pb-5 pt-6"><Logo className="h-auto w-[170px]" /></div>
+      <div className="sunset mx-6 h-px opacity-70" aria-hidden="true" />
       <nav className="flex-1 overflow-y-auto p-3" aria-label="Menu principal">
         {items.map((n, i) => (
           <div key={n.to}>
             {n.section && n.section !== items[i - 1]?.section && (
-              <p className="mb-1 mt-4 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{n.section}</p>
+              <p className="mb-1 mt-4 px-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-accent/70">{n.section}</p>
             )}
             <NavLink to={n.to} end={n.to === '/'} onClick={onNav}
               className={({ isActive }) => clsx('group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition',
-                isActive ? 'bg-primary/10 font-semibold text-primary' : 'font-medium hover:bg-soft hover:text-fg')}>
+                isActive ? 'bg-accent/15 font-semibold text-accent' : 'font-medium hover:bg-white/5 hover:text-white')}>
               {({ isActive }) => (<>
-                <n.icon className={clsx('h-[18px] w-[18px] shrink-0', isActive ? 'text-primary' : 'text-muted group-hover:text-fg')} />
+                <n.icon className={clsx('h-[18px] w-[18px] shrink-0', isActive ? 'text-accent' : 'text-white/45 group-hover:text-white')} />
                 <span className="flex-1">{n.label}</span>
               </>)}
             </NavLink>
           </div>
         ))}
       </nav>
-      <div className="border-t border-line p-4">
+      <div className="border-t border-white/10 p-4">
         <div className="flex items-center gap-3">
-          <span className="sunset flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white">{initials(user?.name ?? '')}</span>
+          <span className="sunset flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-[#1c1814]">{initials(user?.name ?? '')}</span>
           <div className="min-w-0 flex-1 leading-tight">
-            <p className="truncate text-sm font-semibold text-fg">{user?.name}</p>
-            <p className="truncate text-xs text-muted">{user?.role}</p>
+            <p className="truncate text-sm font-semibold text-white">{user?.name}</p>
+            <p className="truncate text-xs text-white/50">{user?.role}</p>
           </div>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <button onClick={onPassword} className="flex items-center justify-center gap-1.5 rounded-md bg-soft py-2 text-xs font-medium hover:bg-line/70 hover:text-fg">
+          <button onClick={onPassword} className="flex items-center justify-center gap-1.5 rounded-md bg-white/5 py-2 text-xs font-medium hover:bg-white/10 hover:text-white">
             <KeyRound className="h-3.5 w-3.5" /> Minha senha
           </button>
-          <button onClick={() => { navigate('/'); logout(); }} className="flex items-center justify-center gap-1.5 rounded-md bg-soft py-2 text-xs font-medium hover:bg-primary/10 hover:text-primary">
+          <button onClick={() => { navigate('/'); logout(); }} className="flex items-center justify-center gap-1.5 rounded-md bg-white/5 py-2 text-xs font-medium hover:bg-white/10 hover:text-accent">
             <LogOut className="h-3.5 w-3.5" /> Sair
           </button>
         </div>
@@ -127,13 +127,14 @@ export default function Layout() {
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setOpen(false)}>
           <div className="absolute inset-0 bg-black/50" />
           <div className="absolute inset-y-0 left-0 w-72" onClick={(e) => e.stopPropagation()}>
-            <button className="absolute right-3 top-4 z-10 text-muted hover:text-fg" onClick={() => setOpen(false)} aria-label="Fechar menu"><X /></button>
+            <button className="absolute right-3 top-4 z-10 text-white/60 hover:text-white" onClick={() => setOpen(false)} aria-label="Fechar menu"><X /></button>
             <Sidebar onNav={() => setOpen(false)} onPassword={() => { setOpen(false); setPw(true); }} />
           </div>
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-card/95 px-4 backdrop-blur sm:px-6">
+          <img src="/brand/logo-escuro.png" alt="" className="h-8 w-auto lg:hidden" />
           <button className="btn-ghost h-9 px-2 lg:hidden" onClick={() => setOpen(true)} aria-label="Abrir menu"><Menu className="h-5 w-5" /></button>
           <p className="min-w-0 flex-1 truncate text-sm text-muted">Olá, <b className="text-fg">{user?.name}</b> · {role}</p>
         </header>

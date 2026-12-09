@@ -6,7 +6,7 @@ export function PageHeader({ title, subtitle, action }: { title: string; subtitl
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="font-display text-2xl font-bold leading-tight sm:text-3xl">{title}</h1>
+        <h1 className="font-display text-3xl font-bold leading-tight sm:text-4xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {action}
@@ -106,7 +106,7 @@ export function Stat({ label, value, icon, tone, hint }: { label: string; value:
       {icon && <div className={clsx('shrink-0', tone === 'primary' ? 'text-primary' : tone === 'danger' ? 'text-danger' : tone === 'ok' ? 'text-ok' : 'text-muted')}>{icon}</div>}
       <div className="min-w-0">
         <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</div>
-        <div className={clsx('tabular font-display text-xl font-bold leading-tight', tone === 'ok' && 'text-ok', tone === 'primary' && 'text-primary', tone === 'danger' && 'text-danger')}>{value}</div>
+        <div className={clsx('tabular text-xl font-bold leading-tight', tone === 'ok' && 'text-ok', tone === 'primary' && 'text-primary', tone === 'danger' && 'text-danger')}>{value}</div>
         {hint && <div className="text-xs text-muted">{hint}</div>}
       </div>
     </div>
