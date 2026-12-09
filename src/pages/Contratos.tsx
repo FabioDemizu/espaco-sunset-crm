@@ -5,7 +5,8 @@ import { contractTotal, dueStatus, newId, useStore } from '../lib/store';
 import { useAuth } from '../lib/auth';
 import { brl, dateBR, todayISO } from '../lib/format';
 import { contractPdf } from '../lib/contractPdf';
-import { CONTRACT_STATUS, EVENT_TYPES, type Contract, type ContractStatus, type Installment, type Receivable } from '../lib/types';
+import { hoursBetween, isTemplate } from '../lib/contractTemplate';
+import { CONTRACT_STATUS, EVENT_TYPES, PAY_METHODS, type Contract, type ContractStatus, type Installment, type Receivable } from '../lib/types';
 import { Badge, Card, Confirm, Empty, Field, Input, Modal, NumberInput, PageHeader, Search, Select, TextArea } from '../components/ui';
 import ClientForm, { emptyClient } from '../components/ClientForm';
 
@@ -67,13 +68,13 @@ function splitInstallments(total: number, n: number, first: string, signal: numb
   const out: Installment[] = [];
   let rest = total;
   const start = new Date(`${first}T12:00:00`);
-  if (signal > 0) { out.push({ id: newId(), description: 'Sinal', due: first, amount: Math.min(signal, total) }); rest -= Math.min(signal, total); }
+  if (signal > 0) { out.push({ id: newId(), description: 'Sinal', due: first, amount: Math.min(signal, total), method: 'PIX' }); rest -= Math.min(signal, total); }
   const count = Math.max(0, n - out.length);
   const each = count ? Math.floor((rest / count) * 100) / 100 : 0;
   for (let i = 0; i < count; i++) {
     const d = new Date(start); d.setMonth(d.getMonth() + i + (signal > 0 ? 1 : 0));
     const amount = i === count - 1 ? Math.round((rest - each * (count - 1)) * 100) / 100 : each;
-    out.push({ id: newId(), description: `Parcela ${out.length + 1}`, due: d.toISOString().slice(0, 10), amount });
+    out.push({ id: newId(), description: `Parcela ${out.length + 1}`, due: d.toISOString().slice(0, 10), amount, method: 'PIX' });
   }
   return out;
 }
@@ -88,8 +89,8 @@ export function receivablesFor(k: Contract, current: Receivable[]) {
     keep.add(id);
     const old = mine.find((r) => r.id === id);
     if (old?.paidAt) continue;
-    const next: Receivable = { ...old, id, contractId: k.id, clientId: k.clientId, description: `Contrato nº ${k.number} · ${p.description || 'Parcela'}`, due: p.due, amount: p.amount };
-    if (!old || old.due !== next.due || old.amount !== next.amount || old.description !== next.description || old.clientId !== next.clientId) upserts.push(next);
+    const next: Receivable = { ...old, id, contractId: k.id, clientId: k.clientId, description: `Contrato nº ${k.number} · ${p.description || 'Parcela'}`, due: p.due, amount: p.amount, method: p.method ?? old?.method };
+    if (!old || old.due !== next.due || old.amount !== next.amount || old.description !== next.description || old.clientId !== next.clientId || old.method !== next.method) upserts.push(next);
   }
   const removes = mine.filter((r) => !r.paidAt && !keep.has(r.id) && r.id.startsWith(`${k.id}:`)).map((r) => r.id);
   return { upserts, removes };
@@ -114,12 +115,13 @@ function ContratoEditor() {
 
   const [k, setK] = useState<Contract>(() => existing ?? {
     id: newId(), number: 0, clientId: params.get('cliente') ?? '', eventType: 'Casamento', title: params.get('titulo') ?? '', eventDate: params.get('data') ?? '',
-    startTime: params.get('inicio') || '19:00', endTime: params.get('fim') || '02:00', guests: 0, googleUid: params.get('google') || undefined, items: [{ id: newId(), description: 'Locação do espaço', qty: 1, price: 0 }],
-    discount: 0, installments: [], status: 'Orçamento', clauses: company.clauses, notes: params.get('obs') ?? '', seller: user?.name, createdAt: todayISO(),
+    startTime: params.get('inicio') || '19:00', endTime: params.get('fim') || '02:00', guests: 0, durationHours: 6, googleUid: params.get('google') || undefined, items: [{ id: newId(), description: 'Locação do espaço', qty: 1, price: 0, details: '' }],
+    discount: 0, installments: [], status: 'Orçamento', clauses: company.contractTemplate, contractDate: todayISO(), notes: params.get('obs') ?? '', seller: user?.name, createdAt: todayISO(),
   });
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [newClient, setNewClient] = useState(false);
+  const [showText, setShowText] = useState(false);
   const [del, setDel] = useState(false);
   const [plan, setPlan] = useState({ n: 3, first: todayISO(), signal: 0 });
   const set = <K extends keyof Contract>(key: K, v: Contract[K]) => { setK((p) => ({ ...p, [key]: v })); setMsg(''); };
@@ -189,7 +191,9 @@ function ContratoEditor() {
               <div className="sm:col-span-1"><Field label="Início"><Input type="time" value={k.startTime} onChange={(e) => set('startTime', e.target.value)} /></Field></div>
               <div className="sm:col-span-1"><Field label="Término"><Input type="time" value={k.endTime} onChange={(e) => set('endTime', e.target.value)} /></Field></div>
               <div className="sm:col-span-1"><Field label="Convidados"><NumberInput decimals={0} value={k.guests} onValue={(n) => set('guests', n)} /></Field></div>
-              <div className="sm:col-span-1"><Field label="Vendedor(a)"><Input value={k.seller ?? ''} onChange={(e) => set('seller', e.target.value)} /></Field></div>
+              <div className="sm:col-span-1"><Field label="Duração (h)"><NumberInput decimals={0} value={k.durationHours ?? hoursBetween(k.startTime, k.endTime)} onValue={(n) => set('durationHours', n)} /></Field></div>
+              <div className="sm:col-span-2"><Field label="Vendedor(a)"><Input value={k.seller ?? ''} onChange={(e) => set('seller', e.target.value)} /></Field></div>
+              <div className="sm:col-span-2"><Field label="Data do contrato"><Input type="date" value={k.contractDate ?? ''} onChange={(e) => set('contractDate', e.target.value)} /></Field></div>
             </div>
             {sameDay.length > 0 && (
               <p className="mt-3 rounded-md bg-warn/10 px-3 py-2 text-sm text-warn">
@@ -205,17 +209,20 @@ function ContratoEditor() {
                 <tbody>
                   {k.items.map((it, i) => (
                     <tr key={it.id}>
-                      <td className="py-1 pr-2"><Input value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} /></td>
-                      <td className="py-1 pr-2"><NumberInput decimals={2} value={it.qty} onValue={(n) => setItem(i, { qty: n })} /></td>
-                      <td className="py-1 pr-2"><NumberInput money value={it.price} onValue={(n) => setItem(i, { price: n })} /></td>
-                      <td className="tabular py-1 text-right">{brl(it.qty * it.price)}</td>
-                      <td className="py-1 text-right"><button className="btn-ghost h-8 px-2 text-muted" onClick={() => set('items', k.items.filter((_, j) => j !== i))} aria-label="Remover item"><X className="h-4 w-4" /></button></td>
+                      <td className="py-1 pr-2">
+                        <Input value={it.description} onChange={(e) => setItem(i, { description: e.target.value })} />
+                        <TextArea rows={2} className="mt-1 text-xs" placeholder="O que está incluso (sai no contrato)" value={it.details ?? ''} onChange={(e) => setItem(i, { details: e.target.value })} />
+                      </td>
+                      <td className="py-1 pr-2 align-top"><NumberInput decimals={2} value={it.qty} onValue={(n) => setItem(i, { qty: n })} /></td>
+                      <td className="py-1 pr-2 align-top"><NumberInput money value={it.price} onValue={(n) => setItem(i, { price: n })} /></td>
+                      <td className="tabular py-1 pt-3 text-right align-top">{brl(it.qty * it.price)}</td>
+                      <td className="py-1 text-right align-top"><button className="btn-ghost h-8 px-2 text-muted" onClick={() => set('items', k.items.filter((_, j) => j !== i))} aria-label="Remover item"><X className="h-4 w-4" /></button></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <button className="btn-ghost mt-2 h-8 px-2 text-xs text-primary" onClick={() => set('items', [...k.items, { id: newId(), description: '', qty: 1, price: 0 }])}><Plus className="h-3.5 w-3.5" /> Adicionar serviço</button>
+            <button className="btn-ghost mt-2 h-8 px-2 text-xs text-primary" onClick={() => set('items', [...k.items, { id: newId(), description: '', qty: 1, price: 0, details: '' }])}><Plus className="h-3.5 w-3.5" /> Adicionar serviço</button>
             <div className="mt-3 flex flex-wrap items-end justify-end gap-4 border-t border-line pt-3">
               <div className="w-40"><Field label="Desconto (R$)"><NumberInput money value={k.discount} onValue={(n) => set('discount', n)} /></Field></div>
               <div className="text-right"><p className="text-xs text-muted">Valor total</p><p className="tabular font-display text-2xl font-bold text-primary">{brl(total)}</p></div>
@@ -237,6 +244,7 @@ function ContratoEditor() {
                       <td className="py-1 pr-2"><Input value={p.description} onChange={(e) => setInst(i, { description: e.target.value })} /></td>
                       <td className="w-44 py-1 pr-2"><Input type="date" value={p.due} onChange={(e) => setInst(i, { due: e.target.value })} /></td>
                       <td className="w-40 py-1 pr-2"><NumberInput money value={p.amount} onValue={(n) => setInst(i, { amount: n })} /></td>
+                      <td className="w-40 py-1 pr-2"><Select value={p.method ?? 'PIX'} onChange={(e) => setInst(i, { method: e.target.value })} options={PAY_METHODS} /></td>
                       <td className="w-8 py-1 text-right"><button className="btn-ghost h-8 px-2 text-muted" onClick={() => set('installments', k.installments.filter((_, j) => j !== i))} aria-label="Remover parcela"><X className="h-4 w-4" /></button></td>
                     </tr>
                   ))}
@@ -244,14 +252,20 @@ function ContratoEditor() {
               </table>
             ) : <Empty>Sem parcelas. Use "Gerar parcelas" ou adicione uma a uma.</Empty>}
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <button className="btn-ghost h-8 px-2 text-xs text-primary" onClick={() => set('installments', [...k.installments, { id: newId(), description: `Parcela ${k.installments.length + 1}`, due: todayISO(), amount: Math.max(0, diff) }])}><Plus className="h-3.5 w-3.5" /> Adicionar parcela</button>
+              <button className="btn-ghost h-8 px-2 text-xs text-primary" onClick={() => set('installments', [...k.installments, { id: newId(), description: `Parcela ${k.installments.length + 1}`, due: todayISO(), amount: Math.max(0, diff), method: 'PIX' }])}><Plus className="h-3.5 w-3.5" /> Adicionar parcela</button>
               <p className={`text-sm ${diff ? 'font-semibold text-warn' : 'text-muted'}`}>Soma das parcelas: {brl(planned)}{diff ? ` · faltam ${brl(diff)} para o total` : ' · confere com o total'}</p>
             </div>
           </Card>
 
-          <Card title="Cláusulas do contrato" action={<button className="btn-ghost h-8 px-2 text-xs" onClick={() => set('clauses', company.clauses)}>Usar cláusulas padrão</button>}>
-            <TextArea rows={14} value={k.clauses} onChange={(e) => set('clauses', e.target.value)} className="font-mono text-xs leading-relaxed" />
-            <p className="mt-1 text-xs text-muted">Separe as cláusulas com uma linha em branco. O padrão é editado em Configurações.</p>
+          <Card title="Texto do contrato" action={<div className="flex gap-1">
+            <button className="btn-ghost h-8 px-2 text-xs" onClick={() => setShowText((v) => !v)}>{showText ? 'Esconder' : 'Ver / personalizar'}</button>
+            <button className="btn-ghost h-8 px-2 text-xs" onClick={() => set('clauses', company.contractTemplate)}>Usar modelo padrão</button>
+          </div>}>
+            <p className="text-sm text-muted">
+              {k.clauses === company.contractTemplate ? 'Este contrato usa o modelo padrão (editado em Configurações).' : isTemplate(k.clauses) ? 'Este contrato tem um texto personalizado só para ele.' : 'Contrato antigo, sem o modelo: o PDF sai com o modelo padrão atual.'}
+              {' '}Os dados entre {'{{ }}'} são preenchidos sozinhos com o cliente, o evento e as parcelas.
+            </p>
+            {showText && <TextArea rows={22} value={k.clauses} onChange={(e) => set('clauses', e.target.value)} className="mt-2 font-mono text-xs leading-relaxed" />}
           </Card>
         </div>
 

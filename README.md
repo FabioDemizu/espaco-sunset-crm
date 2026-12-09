@@ -12,7 +12,7 @@ mas com **projeto Supabase e projeto Vercel próprios**: os dados ficam totalmen
 |---|---|
 | Painel | Próximos eventos, orçamentos em aberto, a receber e a pagar do mês, contas vencendo |
 | Agenda | Calendário (mês ou lista) com eventos, compromissos (visitas, degustações, reuniões, lembretes), vencimentos de contas a pagar/receber e, se ligada, a agenda do Google. O "+" de cada dia lança compromisso, evento ou conta |
-| Contratos | Cliente, evento, serviços, desconto, parcelas, cláusulas e **PDF do contrato**. Avisa se já existe evento na mesma data |
+| Contratos | Cliente, evento, serviços (com descrição do que está incluso), desconto, parcelas com forma de pagamento e **PDF no modelo de locação do salão** (texto justificado, marca d'água, tabela de parcelas, assinaturas e testemunhas). Avisa se já existe evento na mesma data |
 | Clientes | Cadastro PF/PJ, contratos do cliente e financeiro do cliente, botão de WhatsApp |
 | Contas a Receber | Parcelas dos contratos (geradas sozinhas quando o contrato fica **Assinado**) e outros recebimentos |
 | Contas a Pagar | Fornecedores, despesas fixas (dá para repetir por N meses) e custos ligados a um evento |
@@ -76,3 +76,10 @@ minutos para refletir mudanças nesse endereço.
 
 Rode uma vez no Supabase o arquivo `supabase/003_compromissos.sql` (cria a tabela de compromissos).
 Até rodar, o resto do sistema funciona normalmente; só não dá para salvar compromissos.
+
+## Modelo do contrato
+
+O texto do contrato fica em **Configurações → Modelo do contrato**. Os trechos entre `{{ }}` são preenchidos pelo sistema
+(empresa, locatário, evento, valores por extenso, nº de páginas…); a lista completa aparece na própria tela.
+`**texto**` sai em negrito, `# ` é título centralizado, `- ` é item de lista e `[[parcelas]]`, `[[assinaturas]]`,
+`[[testemunhas]]`, `[[nova pagina]]` montam essas partes. Cada contrato guarda o próprio texto e pode ser personalizado.

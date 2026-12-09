@@ -1,4 +1,5 @@
 import type { Company, Data } from './types';
+import { DEFAULT_TEMPLATE } from './contractTemplate';
 import { plusDaysISO, todayISO } from './format';
 
 export const DEFAULT_CLAUSES = `1. DO OBJETO
@@ -25,17 +26,36 @@ Fornecedores contratados diretamente pelo CONTRATANTE deverão respeitar as norm
 8. DO FORO
 Fica eleito o foro da comarca da sede da CONTRATADA para dirimir quaisquer dúvidas oriundas deste contrato.`;
 
+export const DEFAULT_PAYMENT_INFO = `PAGAMENTO ATRAVÉS DO PIX
+AG 0020 CONTA: 802492-5 CÁSSIO ROBERTO DE PÁDUA
+CHAVE PIX - TELEFONE: 19981093350`;
+
 export const DEFAULT_COMPANY: Company = {
   name: 'Espaço Sunset',
-  legalName: 'Espaço Sunset Eventos',
-  cnpj: '',
-  address: '',
-  city: '',
+  legalName: 'DMC EVENTOS SOCIAIS E CORPORATIVOS LTDA',
+  cnpj: '43.848.934/0001-90',
+  address: 'Via Caminho da Servidão, com acesso pela Via Martin Lutero, km 0+300, Bairro dos Pires, CEP 13.486-852',
+  city: 'Limeira - SP',
   phone: '',
   email: '',
-  pix: '',
+  pix: '19981093350',
+  repName: 'Cássio Roberto de Pádua',
+  repRg: '19 147 855 06 SSP/SP',
+  repCpf: '103 843 198 07',
+  paymentInfo: DEFAULT_PAYMENT_INFO,
   clauses: DEFAULT_CLAUSES,
+  contractTemplate: DEFAULT_TEMPLATE,
 };
+
+/** Razão social provisória das primeiras versões (troca pela verdadeira). */
+const OLD_LEGAL_NAME = 'Espaço Sunset Eventos';
+
+/** Junta o que foi salvo com o padrão: campo salvo vazio usa o valor padrão. */
+export function withCompanyDefaults(saved?: Partial<Company> | null): Company {
+  const out = { ...DEFAULT_COMPANY };
+  for (const [key, v] of Object.entries(saved ?? {})) if (typeof v === 'string' && v.trim() && !(key === 'legalName' && v === OLD_LEGAL_NAME)) (out as Record<string, string>)[key] = v;
+  return out;
+}
 
 /** Dados de exemplo para o modo de teste (sem Supabase). */
 export function demoData(): Data {
@@ -54,7 +74,7 @@ export function demoData(): Data {
       {
         id: 'k1', number: 1, clientId: 'c1', eventType: 'Casamento', title: 'Casamento Ana & Pedro', eventDate: d(45), startTime: '19:00', endTime: '03:00', guests: 180,
         items: [{ id: 'i1', description: 'Locação do espaço (8 horas)', qty: 1, price: 18000 }, { id: 'i2', description: 'Decoração completa', qty: 1, price: 7000 }],
-        discount: 1000, status: 'Assinado', clauses: DEFAULT_CLAUSES, createdAt: d(-20), signedAt: d(-18),
+        discount: 1000, status: 'Assinado', clauses: DEFAULT_TEMPLATE, createdAt: d(-20), signedAt: d(-18),
         installments: [
           { id: 'p1', description: 'Sinal', due: d(-18), amount: 8000 },
           { id: 'p2', description: 'Parcela 2', due: d(10), amount: 8000 },
@@ -64,7 +84,7 @@ export function demoData(): Data {
       {
         id: 'k2', number: 2, clientId: 'c2', eventType: 'Confraternização', title: 'Confraternização de fim de ano', eventDate: d(12), startTime: '20:00', endTime: '01:00', guests: 120,
         items: [{ id: 'i3', description: 'Locação do espaço (5 horas)', qty: 1, price: 12000 }],
-        discount: 0, status: 'Enviado', clauses: DEFAULT_CLAUSES, createdAt: d(-3), installments: [{ id: 'p4', description: 'Pagamento único', due: d(5), amount: 12000 }],
+        discount: 0, status: 'Enviado', clauses: DEFAULT_TEMPLATE, createdAt: d(-3), installments: [{ id: 'p4', description: 'Pagamento único', due: d(5), amount: 12000 }],
       },
     ],
     receivables: [

@@ -26,6 +26,11 @@ export interface Client {
   email: string;
   address: string;
   city: string;
+  /** Empresa (PJ): representante legal que assina o contrato. */
+  repName?: string;
+  repRg?: string;
+  repCpf?: string;
+  repAddress?: string;
   notes?: string;
   createdAt: string;
 }
@@ -41,8 +46,12 @@ export interface Supplier {
   notes?: string;
 }
 
-export interface ContractItem { id: string; description: string; qty: number; price: number }
-export interface Installment { id: string; due: string; amount: number; description: string }
+export interface ContractItem {
+  id: string; description: string; qty: number; price: number;
+  /** Texto longo do que está incluso (sai no contrato). */
+  details?: string;
+}
+export interface Installment { id: string; due: string; amount: number; description: string; method?: string }
 
 export interface Contract {
   id: string;
@@ -55,11 +64,16 @@ export interface Contract {
   startTime: string;
   endTime: string;
   guests: number;
+  /** Duração contratada, em horas, a partir do horário do convite. */
+  durationHours?: number;
   items: ContractItem[];
   discount: number;
   installments: Installment[];
   status: ContractStatus;
+  /** Texto do contrato (modelo com campos {{…}}, ou só as cláusulas nos contratos antigos). */
   clauses: string;
+  /** Data que sai na assinatura ("Limeira, 28 de outubro de 2026"). */
+  contractDate?: string;
   notes?: string;
   seller?: string;
   /** Evento do Google Agenda que deu origem a este contrato. */
@@ -126,8 +140,16 @@ export interface Company {
   phone: string;
   email: string;
   pix: string;
-  /** Cláusulas padrão que entram em todo contrato novo. */
+  /** Representante legal da empresa (assina como LOCADORA). */
+  repName: string;
+  repRg: string;
+  repCpf: string;
+  /** Dados bancários / PIX que saem no contrato. */
+  paymentInfo: string;
+  /** Cláusulas padrão (modelo antigo, sem campos). */
   clauses: string;
+  /** Modelo do contrato com campos {{…}} que o sistema preenche. */
+  contractTemplate: string;
 }
 
 export interface Data {

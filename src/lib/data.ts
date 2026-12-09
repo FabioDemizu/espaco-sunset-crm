@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseClient } from './auth';
-import { DEFAULT_COMPANY, demoData } from './seed';
+import { demoData, withCompanyDefaults } from './seed';
 import { TABLES, type Company, type Data, type Table } from './types';
 
 /**
@@ -24,7 +24,7 @@ class LocalData implements DataBackend {
   private read(): Data {
     try {
       const raw = localStorage.getItem(LS);
-      if (raw) return { ...demoData(), ...JSON.parse(raw) };
+      if (raw) { const d = { ...demoData(), ...JSON.parse(raw) } as Data; d.company = withCompanyDefaults(d.company); return d; }
     } catch { /* recria */ }
     const d = demoData();
     this.write(d);
@@ -82,7 +82,7 @@ class SupabaseData implements DataBackend {
     const sb = await this.client;
     const lists = await Promise.all(TABLES.map((t) => this.all(sb, t)));
     const { data: s } = await sb.from('settings').select('value').eq('key', 'company').maybeSingle();
-    const out = { company: { ...DEFAULT_COMPANY, ...((s?.value as Company | undefined) ?? {}) } } as Data;
+    const out = { company: withCompanyDefaults(s?.value as Company | undefined) } as Data;
     TABLES.forEach((t, i) => { (out[t] as unknown[]) = lists[i]; });
     return out;
   }
