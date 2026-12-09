@@ -28,3 +28,6 @@ h1, h2, h3 { text-wrap: balance; }
   .gold-text { background: linear-gradient(180deg, #f6dc9a, #d6a042 55%, #b07c28); -webkit-background-clip: text; background-clip: text; color: transparent; }
 }
 .tabular { font-variant-numeric: tabular-nums; }
+
+/* Itens de grid não podem ficar mais largos que a coluna (tabelas largas rolam dentro do card, não esticam a página no celular). */
+.grid > * { min-width: 0; }

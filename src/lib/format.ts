@@ -12,6 +12,7 @@ export const initials = (name: string) =>
 /** Abre o WhatsApp com a mensagem pronta para o número informado. */
 export function whatsappLink(phone: string, text: string) {
   let d = digits(phone);
+  if (!d) return `https://wa.me/?text=${encodeURIComponent(text)}`; // sem número: o WhatsApp pede o contato
   if (d.length <= 11) d = `55${d}`;
   return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
 }

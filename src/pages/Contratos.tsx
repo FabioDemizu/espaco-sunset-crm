@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, FileDown, Plus, RefreshCw, Trash2, UserPlus, X } from 'lucide-react';
+import { ArrowLeft, FileDown, Loader2, MessageCircle, Plus, RefreshCw, Trash2, UserPlus, X } from 'lucide-react';
 import { contractTotal, dueStatus, newId, useStore } from '../lib/store';
 import { useAuth } from '../lib/auth';
 import { brl, dateBR, todayISO } from '../lib/format';
-import { contractPdf } from '../lib/contractPdf';
+import { buildContractPdf, canShareFile, downloadFile, sendContractWhatsapp, type ContractFile } from '../lib/contractPdf';
 import { hoursBetween, isTemplate } from '../lib/contractTemplate';
 import { CONTRACT_STATUS, EVENT_TYPES, PAY_METHODS, type Contract, type ContractStatus, type Installment, type Receivable } from '../lib/types';
 import { Badge, Card, Confirm, Empty, Field, Input, Modal, NumberInput, PageHeader, Search, Select, TextArea } from '../components/ui';
@@ -122,6 +122,7 @@ function ContratoEditor() {
   const [msg, setMsg] = useState('');
   const [newClient, setNewClient] = useState(false);
   const [showText, setShowText] = useState(false);
+  const [send, setSend] = useState<Contract | null>(null);
   const [del, setDel] = useState(false);
   const [plan, setPlan] = useState({ n: 3, first: todayISO(), signal: 0 });
   const set = <K extends keyof Contract>(key: K, v: Contract[K]) => { setK((p) => ({ ...p, [key]: v })); setMsg(''); };
@@ -168,7 +169,8 @@ function ContratoEditor() {
       <Link to="/contratos" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-fg"><ArrowLeft className="h-4 w-4" /> Contratos</Link>
       <PageHeader title={existing ? `Contrato nº ${k.number}` : 'Novo contrato'} subtitle={client?.name}
         action={<div className="flex flex-wrap gap-2">
-          {existing && <button className="btn-outline" onClick={() => { const c = persist(); if (c) contractPdf(c, clientById(c.clientId), company); }}><FileDown className="h-4 w-4" /> Gerar PDF</button>}
+          {existing && <button className="btn-outline" onClick={async () => { const c = persist(); if (c) downloadFile(await buildContractPdf(c, clientById(c.clientId), company)); }}><FileDown className="h-4 w-4" /> Gerar PDF</button>}
+          {existing && <button className="btn-outline" onClick={() => { const c = persist(); if (c) setSend(c); }}><MessageCircle className="h-4 w-4" /> Enviar por WhatsApp</button>}
           <button className="btn-primary" onClick={() => { if (persist()) setMsg('Contrato salvo.'); }}>Salvar contrato</button>
         </div>} />
       {err && <p className="mb-4 rounded-md bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{err}</p>}
@@ -298,6 +300,9 @@ function ContratoEditor() {
       <Modal open={newClient} size="wide" title="Novo cliente" onClose={() => setNewClient(false)}>
         {newClient && <ClientForm initial={emptyClient()} onDone={(c) => { setNewClient(false); if (c) set('clientId', c.id); }} />}
       </Modal>
+      <Modal open={!!send} title="Enviar contrato por WhatsApp" onClose={() => setSend(null)}>
+        {send && <SendWhatsapp k={send} onDone={(m) => { setSend(null); if (m) setMsg(m); }} />}
+      </Modal>
       <Confirm open={del} title="Apagar contrato" onCancel={() => setDel(false)}
         message={<>Apagar o contrato nº {k.number}? As contas a receber em aberto dele também serão apagadas. As já recebidas ficam.</>}
         onConfirm={() => {
@@ -305,5 +310,48 @@ function ContratoEditor() {
           remove('contracts', k.id); navigate('/contratos');
         }} />
     </>
+  );
+}
+
+/** Prepara o PDF ao abrir (o envio precisa acontecer logo no clique) e manda pelo WhatsApp. */
+function SendWhatsapp({ k, onDone }: { k: Contract; onDone: (msg?: string) => void }) {
+  const { clientById, company } = useStore();
+  const client = clientById(k.clientId);
+  const first = (client?.kind === 'PJ' && client.repName ? client.repName : client?.name ?? '').split(' ')[0];
+  const [phone, setPhone] = useState(client?.phone ?? '');
+  const [text, setText] = useState(
+    `Olá${first ? `, ${first}` : ''}! Segue o contrato nº ${k.number} do evento ${k.title || k.eventType}, dia ${dateBR(k.eventDate)}, no ${company.name}. Qualquer dúvida estamos à disposição.`,
+  );
+  const [file, setFile] = useState<ContractFile | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    let alive = true;
+    buildContractPdf(k, client, company).then((f) => { if (alive) setFile(f); }).catch((e) => setErr((e as Error).message));
+    return () => { alive = false; };
+  }, [k, client, company]);
+  const direct = file ? canShareFile(file) : false;
+
+  const go = async () => {
+    if (!file) return;
+    const r = await sendContractWhatsapp(file, text, phone);
+    if (r === 'shared') onDone('Contrato compartilhado.');
+    else if (r === 'fallback') onDone('PDF baixado e WhatsApp aberto: arraste o arquivo baixado para a conversa (ou use o clipe 📎) e envie.');
+  };
+
+  return (
+    <div className="space-y-3">
+      <Field label="WhatsApp do cliente"><Input value={phone} placeholder="(19) 99999-9999" onChange={(e) => setPhone(e.target.value)} /></Field>
+      <Field label="Mensagem"><TextArea rows={4} value={text} onChange={(e) => setText(e.target.value)} /></Field>
+      <p className="rounded-md bg-soft px-3 py-2 text-xs text-muted">
+        {!file ? <span className="inline-flex items-center gap-1"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Preparando o PDF…</span>
+          : direct ? <>No celular: toque em <b>Enviar</b>, escolha o <b>WhatsApp</b> e o contato. O PDF vai anexado com a mensagem.</>
+          : <>No computador o WhatsApp não aceita anexo automático: ao clicar em <b>Enviar</b>, o PDF é baixado e a conversa{phone ? ' do cliente' : ''} abre com a mensagem pronta. Depois é só arrastar o arquivo para a conversa.</>}
+      </p>
+      {err && <p className="text-sm text-danger">{err}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button className="btn-outline" disabled={!file} onClick={() => file && downloadFile(file)}><FileDown className="h-4 w-4" /> Só baixar</button>
+        <button className="btn-primary" disabled={!file} onClick={go}><MessageCircle className="h-4 w-4" /> Enviar</button>
+      </div>
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { jsPDF as JsPDF } from 'jspdf';
 import type { Client, Company, Contract } from './types';
 import { contractTotal } from './store';
-import { brl, dateBR } from './format';
+import { brl, dateBR, whatsappLink } from './format';
 import { contractFields, fillTemplate, isTemplate } from './contractTemplate';
 import { extenso } from './extenso';
 
@@ -19,11 +19,14 @@ const fileName = (k: Contract, client?: Client) => {
   return `Contrato-${k.number}-${safe}.pdf`;
 };
 
-/** Gera e baixa o PDF do contrato. Usa o modelo com campos; contratos antigos (só cláusulas) usam o layout antigo. */
-export async function contractPdf(k: Contract, client: Client | undefined, company: Company) {
+export interface ContractFile { blob: Blob; name: string }
+
+/** Monta o PDF do contrato. Usa o modelo com campos; contratos antigos (só cláusulas) usam o layout antigo. */
+export async function buildContractPdf(k: Contract, client: Client | undefined, company: Company): Promise<ContractFile> {
   const { jsPDF } = await import('jspdf');
+  const name = fileName(k, client);
   const text = isTemplate(k.clauses) ? k.clauses : company.contractTemplate;
-  if (!isTemplate(text)) return legacyPdf(jsPDF, k, client, company);
+  if (!isTemplate(text)) return { blob: (await legacyPdf(jsPDF, k, client, company)).output('blob'), name };
   const mark = await loadImage('/brand/logo-dourado.png');
   // O nº de páginas aparece no próprio texto: monta, conta e remonta até bater.
   let pages = 0;
@@ -32,7 +35,43 @@ export async function contractPdf(k: Contract, client: Client | undefined, compa
     pages = doc.getNumberOfPages();
     doc = renderTemplate(jsPDF, text, k, client, company, mark, pages);
   }
-  doc.save(fileName(k, client));
+  return { blob: doc.output('blob'), name };
+}
+
+/** Baixa o arquivo no computador/celular. */
+export function downloadFile({ blob, name }: ContractFile) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+/** Gera e baixa o PDF do contrato. */
+export async function contractPdf(k: Contract, client: Client | undefined, company: Company) {
+  downloadFile(await buildContractPdf(k, client, company));
+}
+
+/** O aparelho consegue mandar o PDF anexado direto para o WhatsApp (menu Compartilhar)? */
+export function canShareFile(f: ContractFile) {
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  const touch = window.matchMedia?.('(pointer: coarse)').matches;
+  try { return !!(touch && typeof nav.share === "function" && nav.canShare?.({ files: [new File([f.blob], f.name, { type: 'application/pdf' })] })); }
+  catch { return false; }
+}
+
+/**
+ * Envia o contrato pelo WhatsApp (chamar direto no clique: o iPhone exige).
+ * Celular: abre o "Compartilhar" com o PDF anexado; é só escolher o WhatsApp e o contato.
+ * Computador: baixa o PDF e abre a conversa do cliente com a mensagem pronta; aí é só arrastar o arquivo para a conversa.
+ */
+export async function sendContractWhatsapp(f: ContractFile, message: string, phone: string): Promise<'shared' | 'cancelled' | 'fallback'> {
+  if (canShareFile(f)) {
+    try { await navigator.share({ files: [new File([f.blob], f.name, { type: 'application/pdf' })], text: message }); return 'shared'; }
+    catch (e) { if ((e as Error).name === 'AbortError') return 'cancelled'; }
+  }
+  downloadFile(f);
+  window.open(whatsappLink(phone, message), '_blank', 'noopener');
+  return 'fallback';
 }
 
 // ---------------------------------------------------------------- modelo com campos
@@ -218,7 +257,7 @@ function renderTemplate(
 
 // ---------------------------------------------------------------- layout antigo (contratos sem modelo)
 
-async function legacyPdf(jsPDF: typeof JsPDF, k: Contract, client: Client | undefined, company: Company) {
+async function legacyPdf(jsPDF: typeof JsPDF, k: Contract, client: Client | undefined, company: Company): Promise<JsPDF> {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const W = 210, M = 18, CWl = W - M * 2;
   let y = 0;
@@ -267,5 +306,5 @@ async function legacyPdf(jsPDF: typeof JsPDF, k: Contract, client: Client | unde
   };
   sig('CONTRATADA', company.legalName || company.name, M);
   sig('CONTRATANTE', client?.name ?? '', W - M - 70);
-  doc.save(fileName(k, client));
+  return doc;
 }
