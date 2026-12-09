@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, FileDown, Loader2, MessageCircle, Plus, RefreshCw, Trash2, UserPlus, X } from 'lucide-react';
+import { ArrowLeft, FileDown, ListChecks, Loader2, MessageCircle, Plus, RefreshCw, Trash2, UserPlus, X } from 'lucide-react';
 import { contractTotal, dueStatus, newId, useStore } from '../lib/store';
 import { useAuth } from '../lib/auth';
 import { brl, dateBR, todayISO } from '../lib/format';
@@ -178,6 +178,7 @@ function ContratoEditor() {
       <Link to="/contratos" className="mb-3 inline-flex items-center gap-1 text-sm text-muted hover:text-fg"><ArrowLeft className="h-4 w-4" /> Contratos</Link>
       <PageHeader title={existing ? `Contrato nº ${k.number}` : 'Novo contrato'} subtitle={client?.name}
         action={<div className="flex flex-wrap gap-2">
+          {existing && <Link className="btn-outline" to={`/checklist?evento=${k.id}`}><ListChecks className="h-4 w-4" /> Checklist</Link>}
           {existing && <button className="btn-outline" onClick={async () => { const c = persist(); if (c) downloadFile(await buildContractPdf(c, clientById(c.clientId), company)); }}><FileDown className="h-4 w-4" /> Gerar PDF</button>}
           {existing && <button className="btn-outline" onClick={() => { const c = persist(); if (c) setSend(c); }}><MessageCircle className="h-4 w-4" /> Enviar por WhatsApp</button>}
           <button className="btn-primary" onClick={() => { if (persist()) setMsg('Contrato salvo.'); }}>Salvar contrato</button>

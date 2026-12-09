@@ -209,6 +209,27 @@ export interface StockItem {
   createdAt: string;
 }
 
+export interface ChecklistItem {
+  id: string;
+  section: string;
+  text: string;
+  done?: boolean;
+  doneBy?: string;
+  doneAt?: string;
+  note?: string;
+  /** Item acrescentado só neste evento (não veio do modelo). */
+  extra?: boolean;
+}
+
+/** Checklist de um evento (um por contrato; id = "ck-" + id do contrato). */
+export interface Checklist {
+  id: string;
+  contractId: string;
+  items: ChecklistItem[];
+  notes?: string;
+  createdAt: string;
+}
+
 export interface Company {
   name: string;
   legalName: string;
@@ -228,6 +249,8 @@ export interface Company {
   clauses: string;
   /** Modelo do contrato com campos {{…}} que o sistema preenche. */
   contractTemplate: string;
+  /** Modelo do checklist de evento: "# Fase" e uma tarefa por linha. */
+  checklistTemplate: string;
 }
 
 export interface Data {
@@ -239,11 +262,12 @@ export interface Data {
   appointments: Appointment[];
   leads: Lead[];
   stock: StockItem[];
+  checklists: Checklist[];
   company: Company;
 }
 
-export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables' | 'appointments' | 'leads' | 'stock';
-export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments', 'leads', 'stock'];
+export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables' | 'appointments' | 'leads' | 'stock' | 'checklists';
+export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments', 'leads', 'stock', 'checklists'];
 
 export type DueStatus = 'Pago' | 'Vencido' | 'Vence hoje' | 'A vencer';
 

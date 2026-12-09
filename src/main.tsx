@@ -11,6 +11,7 @@ import Dashboard from './pages/Dashboard';
 import Agenda from './pages/Agenda';
 import Funil from './pages/Funil';
 import Estoque from './pages/Estoque';
+import Checklist from './pages/Checklist';
 import Contratos, { ContratoForm } from './pages/Contratos';
 import Clientes, { ClienteDetalhe } from './pages/Clientes';
 import Contas from './pages/Contas';
@@ -60,6 +61,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="contratos/:id" element={<ContratoForm />} />
                 <Route path="clientes" element={<Clientes />} />
                 <Route path="clientes/:id" element={<ClienteDetalhe />} />
+                <Route path="checklist" element={<Checklist />} />
                 <Route path="estoque" element={<Estoque />} />
                 <Route path="fornecedores" element={<Fornecedores />} />
                 <Route path="contas-receber" element={<Guard roles={FIN}><Contas key="r" kind="receber" /></Guard>} />

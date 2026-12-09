@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import {
-  CalendarDays, CalendarCheck, CalendarClock, FileSignature, KeyRound, LayoutDashboard, LogOut, Menu, Package, Settings, SquareKanban, Store, Truck, UserCog, Users, Wallet, X,
+  CalendarDays, CalendarCheck, ListChecks, CalendarClock, FileSignature, KeyRound, LayoutDashboard, LogOut, Menu, Package, Settings, SquareKanban, Store, Truck, UserCog, Users, Wallet, X,
 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useAuth } from '../lib/auth';
@@ -24,6 +24,7 @@ export const NAV: NavItem[] = [
   { to: '/contas-pagar', label: 'Contas a Pagar', icon: CalendarClock, roles: FINANCE, title: 'Contas a Pagar', section: 'Financeiro' },
   { to: '/fluxo-caixa', label: 'Fluxo de Caixa', icon: Wallet, roles: FINANCE, title: 'Fluxo de Caixa', section: 'Financeiro' },
   { to: '/fornecedores', label: 'Fornecedores', icon: Store, title: 'Fornecedores', section: 'Financeiro' },
+  { to: '/checklist', label: 'Checklist de evento', icon: ListChecks, title: 'Checklist de evento', section: 'Operação' },
   { to: '/estoque', label: 'Estoque', icon: Package, title: 'Estoque', section: 'Operação' },
   { to: '/configuracoes', label: 'Configurações', icon: Settings, roles: ['Diretoria'], title: 'Configurações', section: 'Sistema' },
   { to: '/usuarios', label: 'Usuários', icon: UserCog, roles: ['Diretoria'], title: 'Usuários', section: 'Sistema' },

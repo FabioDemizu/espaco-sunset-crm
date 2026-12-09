@@ -1,5 +1,38 @@
 import type { Company, Data } from './types';
 import { DEFAULT_TEMPLATE } from './contractTemplate';
+
+/** Modelo padrão do checklist de evento ("# Fase" e uma tarefa por linha). */
+export const DEFAULT_CHECKLIST = `# Antes do evento (semana)
+Contrato assinado e parcelas em dia
+Confirmar número de convidados com o cliente
+Confirmar horários: chegada dos fornecedores, início e término
+Lista de fornecedores com telefone (buffet, DJ, decoração, foto)
+Conferir estoque de limpeza e descartáveis
+Escalar equipe (recepção, segurança, limpeza)
+
+# Dia do evento · montagem
+Limpeza geral do salão, área externa e banheiros
+Banheiros abastecidos (papel higiênico, papel toalha, sabonete)
+Lixeiras com saco de lixo
+Ar-condicionado e ventiladores testados
+Iluminação e tomadas testadas
+Gerador / quadro de energia conferidos
+Mesas e cadeiras conferidas
+Portão e estacionamento liberados
+Receber os fornecedores e mostrar pontos de energia e água
+
+# Durante o evento
+Reposição dos banheiros
+Conferir consumo do frigobar e extras
+Controle do horário de término (hora adicional?)
+
+# Pós-evento
+Vistoria do espaço (danos, quebras)
+Recolher pertences esquecidos
+Limpeza pós-evento
+Desligar luzes e ar, trancar portas e portão
+Lançar extras e multas (hora adicional, danos)
+Lançar no Estoque o material usado`;
 import { plusDaysISO, todayISO } from './format';
 
 export const DEFAULT_CLAUSES = `1. DO OBJETO
@@ -45,6 +78,7 @@ export const DEFAULT_COMPANY: Company = {
   paymentInfo: DEFAULT_PAYMENT_INFO,
   clauses: DEFAULT_CLAUSES,
   contractTemplate: DEFAULT_TEMPLATE,
+  checklistTemplate: DEFAULT_CHECKLIST,
 };
 
 /** Razão social provisória das primeiras versões (troca pela verdadeira). */
@@ -108,6 +142,7 @@ export function demoData(): Data {
       { id: 'a2', title: 'Degustação buffet · Ana & Pedro', kind: 'Degustação', date: d(6), start: '19:00', end: '21:00', clientId: 'c1', contractId: 'k1' },
       { id: 'a3', title: 'Revisar extintores', kind: 'Lembrete', date: d(0), start: '', end: '' },
     ],
+    checklists: [],
     stock: DEFAULT_STOCK.map((it, i) => ({
       ...it, id: `st${i}`, createdAt: d(-30), price: [32, 45, 18, 12, 3.5, 25, 14][i], min: [2, 2, 2, 2, 5, 2, 2][i],
       moves: [

@@ -143,3 +143,13 @@ unitário e um mínimo para avisar quando está acabando.
 
 Com o estoque vazio, o botão **Cadastrar os itens básicos** cria: papel toalha, papel higiênico, sabonete líquido,
 multiuso, detergente, saco de lixo e álcool 70%. Rode uma vez no Supabase o arquivo `supabase/006_estoque.sql`.
+
+## Checklist de evento
+
+Tela **Checklist de evento** (Operação): para cada evento (contrato Enviado, Assinado ou Realizado) uma lista de
+tarefas por fase: **antes do evento, montagem, durante e pós-evento**. Ao marcar, fica registrado quem fez e quando.
+Dá para pôr uma observação em cada tarefa, acrescentar tarefas só naquele evento e **imprimir** a lista.
+O botão **Checklist** no contrato abre direto o checklist do evento.
+
+A Diretoria muda o modelo em **Editar modelo** (uma tarefa por linha; `# Fase` abre uma fase).
+Rode uma vez no Supabase o arquivo `supabase/007_checklist.sql`.
