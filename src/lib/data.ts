@@ -59,6 +59,7 @@ class LocalData implements DataBackend {
 
 function friendly(error: { code?: string; message: string }) {
   if (error.code === '42501' || /row-level security/i.test(error.message)) return 'Seu perfil não tem permissão para esta alteração.';
+  if (/leads/.test(error.message)) return 'Falta criar a tabela do funil de vendas: rode o arquivo supabase/005_funil.sql no SQL Editor do Supabase.';
   if (/appointments/.test(error.message)) return 'Falta criar a tabela de compromissos: rode o arquivo supabase/003_compromissos.sql no SQL Editor do Supabase.';
   if (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|could not find the table/i.test(error.message)) {
     return 'As tabelas ainda não existem no Supabase. Rode o arquivo supabase/schema.sql no SQL Editor.';
@@ -78,7 +79,8 @@ class SupabaseData implements DataBackend {
         // Sem permissão (ex.: Comercial nas contas): só não carrega.
         if (error.code === '42501') return [];
         // Compromissos: tabela nova; enquanto o 003_compromissos.sql não for rodado, o resto funciona normalmente.
-        if (table === 'appointments' && /PGRST205|42P01/.test(error.code ?? '')) return [];
+        // Funil de vendas: idem, até rodar o 005_funil.sql.
+        if ((table === 'appointments' || table === 'leads') && /PGRST205|42P01/.test(error.code ?? '')) return [];
         throw new Error(friendly(error));
       }
       rows.push(...(data ?? []));

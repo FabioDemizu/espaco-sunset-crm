@@ -114,3 +114,19 @@ itens, texto do contrato, desconto, parcelas extras e baixas feitas no CRM. Um c
 
 **Ao cancelar o plano do Me Eventos:** clique em **Desligar sincronização** (e, se quiser, em **Baixar cópia completa**
 antes). Tudo o que já foi copiado continua no CRM normalmente.
+
+## Funil de vendas
+
+Tela **Funil de vendas** (Comercial): cada interessado é um card no quadro **Novo → Em contato → Visita agendada →
+Proposta enviada → Negociação → Fechado / Perdido**. Arraste o card para mudar de etapa (no celular, use a caixinha de
+etapa no card). Cada mudança e cada anotação ficam no histórico do interessado.
+
+- **Próximo contato:** data do retorno; os atrasados e os de hoje aparecem em vermelho/laranja e no indicador "Retornos para hoje".
+- **Agendar visita:** cria o compromisso na Agenda e move para "Visita agendada".
+- **Gerar contrato:** cadastra o cliente (se ainda não existe) e abre um contrato novo preenchido. Quando o contrato é
+  salvo como Assinado, o interessado vai sozinho para **Fechado**.
+- **Perdido** pede o motivo (preço, data indisponível, fechou com outro espaço…), que alimenta a taxa de conversão.
+- A sincronização com o Me Eventos traz os **orçamentos** para o funil: em aberto com evento futuro = Proposta enviada;
+  aprovado = Fechado; encerrado ou com data já passada = Perdido. A etapa que vocês mudarem no CRM é mantida.
+
+Rode uma vez no Supabase o arquivo `supabase/005_funil.sql` (cria a tabela do funil).

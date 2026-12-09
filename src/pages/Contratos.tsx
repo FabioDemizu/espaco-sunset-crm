@@ -108,7 +108,7 @@ function ContratoEditor() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const store = useStore();
-  const { contractById, clients, clientById, company, save, remove, receivables, canFinance, role, nextContractNumber } = store;
+  const { contractById, clients, clientById, company, save, remove, receivables, canFinance, role, nextContractNumber, leads } = store;
   const { user } = useAuth();
   const navigate = useNavigate();
   const existing = id && id !== 'novo' ? contractById(id) : undefined;
@@ -148,6 +148,15 @@ function ContratoEditor() {
     };
     save('contracts', next);
     setK(next);
+    // Veio do Funil de vendas: liga o interessado ao contrato e, quando assina, marca como Fechado.
+    const lead = leads.find((l) => l.id === params.get('lead') || l.contractId === next.id);
+    if (lead && (lead.contractId !== next.id || (SIGNED.includes(next.status) && lead.stage !== 'Fechado'))) {
+      const won = SIGNED.includes(next.status) && lead.stage !== 'Fechado';
+      save('leads', { ...lead, contractId: next.id, clientId: next.clientId, ...(won ? {
+        stage: 'Fechado' as const, stageAt: todayISO(), lostReason: undefined,
+        history: [{ id: newId(), at: `${todayISO()}T${new Date().toTimeString().slice(0, 5)}`, by: user?.name, text: `Etapa: ${lead.stage} → Fechado (contrato nº ${next.number} assinado)` }, ...(lead.history ?? [])],
+      } : {}) });
+    }
     // Contrato assinado: o financeiro já ganha as contas a receber de cada parcela.
     if (canFinance && SIGNED.includes(next.status)) syncReceivables(next, true);
     if (!existing) navigate(`/contratos/${next.id}`, { replace: true });

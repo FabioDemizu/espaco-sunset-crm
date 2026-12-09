@@ -9,6 +9,7 @@ import Login, { FirstAccess } from './pages/Login';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import Agenda from './pages/Agenda';
+import Funil from './pages/Funil';
 import Contratos, { ContratoForm } from './pages/Contratos';
 import Clientes, { ClienteDetalhe } from './pages/Clientes';
 import Contas from './pages/Contas';
@@ -52,6 +53,7 @@ createRoot(document.getElementById('root')!).render(
             <Routes>
               <Route element={<Layout />}>
                 <Route index element={<Dashboard />} />
+                <Route path="funil" element={<Funil />} />
                 <Route path="agenda" element={<Agenda />} />
                 <Route path="contratos" element={<Contratos />} />
                 <Route path="contratos/:id" element={<ContratoForm />} />

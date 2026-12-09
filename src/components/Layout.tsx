@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import {
-  CalendarDays, CalendarCheck, CalendarClock, FileSignature, KeyRound, LayoutDashboard, LogOut, Menu, Settings, Store, Truck, UserCog, Users, Wallet, X,
+  CalendarDays, CalendarCheck, CalendarClock, FileSignature, KeyRound, LayoutDashboard, LogOut, Menu, Settings, SquareKanban, Store, Truck, UserCog, Users, Wallet, X,
 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useAuth } from '../lib/auth';
@@ -16,6 +16,7 @@ const FINANCE: Role[] = ['Financeiro', 'Diretoria'];
 
 export const NAV: NavItem[] = [
   { to: '/', label: 'Painel', icon: LayoutDashboard, title: 'Painel' },
+  { to: '/funil', label: 'Funil de vendas', icon: SquareKanban, title: 'Funil de vendas', section: 'Comercial' },
   { to: '/agenda', label: 'Agenda', icon: CalendarDays, title: 'Agenda', section: 'Comercial' },
   { to: '/contratos', label: 'Contratos', icon: FileSignature, title: 'Contratos', section: 'Comercial' },
   { to: '/clientes', label: 'Clientes', icon: Users, title: 'Clientes', section: 'Comercial' },

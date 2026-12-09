@@ -44,7 +44,7 @@ export default function MeEventosCard() {
       </div>}>
       <p className="mb-3 text-sm text-muted">
         Copia do Me Eventos para o CRM, todo dia às 6h e quando você clicar em <b className="text-fg">Sincronizar agora</b>: os <b className="text-fg">eventos</b> viram contratos,
-        os <b className="text-fg">clientes</b> desses eventos entram em Clientes e as <b className="text-fg">parcelas</b> viram Contas a Receber (com as já pagas marcadas como recebidas).
+        os <b className="text-fg">orçamentos</b> vão para o Funil de vendas, os <b className="text-fg">clientes</b> desses eventos entram em Clientes e as <b className="text-fg">parcelas</b> viram Contas a Receber (com as já pagas marcadas como recebidas).
         Receitas da planilha de caixa que eram o mesmo pagamento são trocadas pela parcela do Me Eventos, para não contar duas vezes.
         Também guarda uma <b className="text-fg">cópia completa</b> de tudo o que a API devolve (inclusive orçamentos). Ao cancelar o plano, clique em <b className="text-fg">Desligar sincronização</b>: tudo continua salvo no CRM.
       </p>
@@ -58,10 +58,11 @@ export default function MeEventosCard() {
             <p className="mt-1">
               Lidos no Me Eventos: {last.fetched.events} eventos, {last.fetched.financial} parcelas, {last.fetched.clients} clientes e {last.fetched.budgets} orçamentos.
               {' '}Gravados agora: {last.saved.contracts} contratos, {last.saved.clients} clientes, {last.saved.receivables} parcelas
-              {last.saved.removed ? `, ${last.saved.removed} parcelas apagadas no Me Eventos` : ''}{last.saved.planilha ? `, ${last.saved.planilha} receitas da planilha trocadas pelas do Me Eventos` : ''}.
-              {!last.saved.contracts && !last.saved.clients && !last.saved.receivables && ' Nada mudou desde a última vez.'}
+              {last.saved.leads ? `, ${last.saved.leads} orçamentos no funil` : ''}{last.saved.removed ? `, ${last.saved.removed} parcelas apagadas no Me Eventos` : ''}{last.saved.planilha ? `, ${last.saved.planilha} receitas da planilha trocadas pelas do Me Eventos` : ''}.
+              {!last.saved.contracts && !last.saved.clients && !last.saved.receivables && !last.saved.leads && ' Nada mudou desde a última vez.'}
             </p>
           )}
+          {last.leadsNote && <p className="mt-1 text-warn">Funil: {last.leadsNote}</p>}
           {last.raw && last.raw !== 'ok' && <p className="mt-1 text-warn">Cópia completa: {last.raw}</p>}
           {(last.conflicts?.length ?? 0) > 0 && <ul className="mt-2 list-disc pl-5 text-xs">{last.conflicts!.map((c) => <li key={c}>{c}</li>)}</ul>}
           {(last.leftovers?.length ?? 0) > 0 && (

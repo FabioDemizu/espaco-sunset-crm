@@ -7,7 +7,7 @@
 //   MEEVENTOS_URL    endereço do sistema (padrão https://app6.meeventos.com.br/espacosunset)
 //   CRON_SECRET      qualquer texto longo; a Vercel usa para chamar a sincronização diária
 import { createClient } from '@supabase/supabase-js';
-import { API_PATH, planSync } from './_meeventos.js';
+import { API_PATH, planLeads, planSync } from './_meeventos.js';
 
 const clean = (v) => String(v || '').trim().replace(/^['"`]+|['"`]+$/g, '').trim();
 function normalizeUrl(raw) {
@@ -121,11 +121,24 @@ export async function runSync(admin, { base, token, trigger }) {
     await removeRows(admin, 'receivables', [...removes, ...plan.planilhaRemoves]);
     if (plan.planilhaRemoves.length) await setSetting(admin, 'meeventos_replaced', plan.replaced);
 
+    // 3) Orçamentos → funil de vendas (tabela leads; se ainda não existe, só avisa).
+    let leads = 0; let leadsNote = '';
+    try {
+      const contracts = [...crm.contracts.filter((c) => !plan.contracts.some((k) => k.id === c.id)), ...plan.contracts];
+      const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+      const clients = [...crm.clients.filter((c) => !plan.clients.some((k) => k.id === c.id)), ...plan.clients];
+      const rows = planLeads(me.budgets, await readAll(admin, 'leads'), contracts, today, clients);
+      await upsertRows(admin, 'leads', rows);
+      leads = rows.length;
+    } catch (e) {
+      leadsNote = /leads/.test(e.message) && /exist|find|schema/i.test(e.message) ? 'Rode o arquivo supabase/005_funil.sql no Supabase para os orçamentos entrarem no Funil de vendas.' : e.message;
+    }
+
     const result = {
       ok: true, at: new Date().toISOString(), trigger,
       fetched: Object.fromEntries(Object.entries(me).map(([k, v]) => [k, v.length])),
-      saved: { clients: plan.clients.length, contracts: plan.contracts.length, receivables: plan.receivables.length, removed: removes.length, planilha: plan.planilhaRemoves.length },
-      raw, leftovers: plan.leftovers, conflicts: plan.conflicts,
+      saved: { clients: plan.clients.length, contracts: plan.contracts.length, receivables: plan.receivables.length, removed: removes.length, planilha: plan.planilhaRemoves.length, leads },
+      raw, leadsNote, leftovers: plan.leftovers, conflicts: plan.conflicts,
     };
     await setSetting(admin, 'meeventos', { ...state, enabled: state.enabled ?? true, last: result });
     return result;

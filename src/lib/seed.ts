@@ -97,6 +97,14 @@ export function demoData(): Data {
       { id: 'a2', title: 'Degustação buffet · Ana & Pedro', kind: 'Degustação', date: d(6), start: '19:00', end: '21:00', clientId: 'c1', contractId: 'k1' },
       { id: 'a3', title: 'Revisar extintores', kind: 'Lembrete', date: d(0), start: '', end: '' },
     ],
+    leads: [
+      { id: 'l1', name: 'Juliana Prado', phone: '(19) 99111-2233', eventType: 'Casamento', eventDate: d(240), guests: 150, value: 18500, stage: 'Novo', stageAt: d(-1), source: 'Instagram', seller: 'Comercial Sunset', nextContact: d(0), createdAt: d(-1), history: [] },
+      { id: 'l2', name: 'Família Rocha (15 anos da Bia)', phone: '(19) 98222-4455', eventType: '15 Anos', eventDate: d(150), guests: 120, value: 14200, stage: 'Visita agendada', stageAt: d(-3), source: 'Indicação de cliente', seller: 'Comercial Sunset', nextContact: d(2), createdAt: d(-10),
+        history: [{ id: 'h1', at: `${d(-3)}T10:00`, by: 'Comercial Sunset', text: 'Pediu para conhecer o espaço no sábado.' }] },
+      { id: 'l3', name: 'Tech Limeira Ltda', phone: '(19) 3444-5566', email: 'eventos@techlimeira.com.br', eventType: 'Confraternização', eventDate: d(20), guests: 200, value: 22000, stage: 'Proposta enviada', stageAt: d(-6), source: 'Google', seller: 'Comercial Sunset', nextContact: d(-1), createdAt: d(-15), history: [] },
+      { id: 'l4', name: 'Marcos & Paula', phone: '(19) 99777-8899', eventType: 'Casamento', eventDate: d(300), guests: 180, value: 21000, stage: 'Negociação', stageAt: d(-2), source: 'Casamentos.com.br', seller: 'Comercial Sunset', nextContact: d(1), createdAt: d(-30), history: [] },
+      { id: 'l5', name: 'Renata Alves', phone: '(19) 99666-1122', eventType: 'Aniversário', eventDate: d(60), guests: 80, value: 7500, stage: 'Perdido', stageAt: d(-5), lostReason: 'Preço', source: 'Instagram', createdAt: d(-40), history: [] },
+    ],
     payables: [
       { id: 'pg1', supplierId: 's1', contractId: 'k1', category: 'Buffet', description: 'Buffet casamento Ana & Pedro (sinal)', due: d(3), amount: 6000 },
       { id: 'pg2', payee: 'Companhia de Energia', category: 'Energia', description: 'Conta de luz', due: d(-2), amount: 1450 },

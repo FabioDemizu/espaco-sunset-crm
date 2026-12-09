@@ -142,6 +142,43 @@ export interface Appointment {
   createdBy?: string;
 }
 
+export const LEAD_STAGES = ['Novo', 'Em contato', 'Visita agendada', 'Proposta enviada', 'Negociação', 'Fechado', 'Perdido'] as const;
+export type LeadStage = (typeof LEAD_STAGES)[number];
+export const LEAD_SOURCES = ['Instagram', 'Google', 'Casamentos.com.br', 'Indicação de cliente', 'Indicação de parceiro', 'Já era cliente', 'WhatsApp', 'Site', 'Visita espontânea', 'Outro'] as const;
+export const LOST_REASONS = ['Preço', 'Data indisponível', 'Fechou com outro espaço', 'Desistiu do evento', 'Sem resposta', 'Capacidade / estrutura', 'Data do evento passou', 'Outro'] as const;
+
+export interface LeadNote { id: string; at: string; by?: string; text: string }
+
+/** Interessado (orçamento) no funil de vendas. */
+export interface Lead {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  eventType: string;
+  eventDate?: string;
+  guests?: number;
+  /** Valor do orçamento/proposta. */
+  value?: number;
+  stage: LeadStage;
+  /** Quando entrou na etapa atual. */
+  stageAt?: string;
+  source?: string;
+  seller?: string;
+  /** Próximo contato (follow-up). */
+  nextContact?: string;
+  lostReason?: string;
+  notes?: string;
+  history?: LeadNote[];
+  clientId?: string;
+  contractId?: string;
+  createdAt: string;
+  /** Id do orçamento no Me Eventos e a última etapa que a sincronização colocou. */
+  meId?: string;
+  meStage?: LeadStage;
+  meSnap?: string;
+}
+
 export interface Company {
   name: string;
   legalName: string;
@@ -170,11 +207,12 @@ export interface Data {
   receivables: Receivable[];
   payables: Payable[];
   appointments: Appointment[];
+  leads: Lead[];
   company: Company;
 }
 
-export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables' | 'appointments';
-export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments'];
+export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables' | 'appointments' | 'leads';
+export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments', 'leads'];
 
 export type DueStatus = 'Pago' | 'Vencido' | 'Vence hoje' | 'A vencer';
 

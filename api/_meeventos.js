@@ -312,3 +312,87 @@ export function planSync(me, crm, { replaced = [] } = {}) {
     conflicts,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Orçamentos do Me Eventos → interessados no funil de vendas.
+// ---------------------------------------------------------------------------
+const SOURCES = { 'Anúncio Casamentos.com.br': 'Casamentos.com.br', 'Indicação de Cliente': 'Indicação de cliente', 'Indicação de Fornecedor/Parceiro': 'Indicação de parceiro', 'Já era Cliente': 'Já era cliente', Instagram: 'Instagram', Google: 'Google' };
+const LEAD_TYPE = { 'Chá revelação/ bebê': 'Chá de Bebê', Feira: 'Corporativo', Congresso: 'Corporativo' };
+
+function followText(t) {
+  const v = str(t).replace(/ /g, ' ');
+  if (!v) return '';
+  if (/segue encaminhada\s*a nossa proposta/i.test(v)) return 'Proposta enviada por e-mail pelo Me Eventos.';
+  if (/finalizado auto/i.test(v)) return 'Orçamento encerrado automaticamente no Me Eventos.';
+  return v.replace(/\s+/g, ' ').trim().slice(0, 500);
+}
+
+/** Etapa do funil para um orçamento do Me Eventos. */
+export function leadStage(b, today, hasEvent) {
+  if (str(b.status) === 'Aprovado' || hasEvent) return { stage: 'Fechado' };
+  if (str(b.status) === 'Finalizados') return { stage: 'Perdido', lostReason: /finalizado auto/i.test(str(b.lastFollowUp?.anotacoes)) ? 'Sem resposta' : 'Outro' };
+  const ev = isoDate(b.dataevento);
+  if (ev && ev < today) return { stage: 'Perdido', lostReason: 'Data do evento passou' };
+  return { stage: 'Proposta enviada' };
+}
+
+export function mapLead(b, { today, contract }) {
+  const st = leadStage(b, today, !!contract);
+  const f = b.lastFollowUp;
+  const note = f && followText(f.anotacoes);
+  return {
+    me: {
+      name: str(b.nome) || str(b.nomeresponsavel) || 'Sem nome',
+      phone: str(b.celular) || str(b.telefone),
+      email: str(b.email) || undefined,
+      eventType: eventType(LEAD_TYPE[str(b.tipoevento)] ?? b.tipoevento),
+      eventDate: isoDate(b.dataevento) || undefined,
+      guests: Number(b.numeroconvidados) || undefined,
+      value: num(b.valorinicial) || undefined,
+      source: SOURCES[str(b.comoconheceu)] ?? (str(b.comoconheceu) && str(b.comoconheceu) !== 'Não Informado' ? str(b.comoconheceu) : undefined),
+      seller: str(b.vendedor) === 'Administrador' ? undefined : str(b.vendedor) || undefined,
+      nextContact: st.stage === 'Proposta enviada' ? isoDate(b.dataretorno) || undefined : undefined,
+      notes: str(b.observacoes) || undefined,
+    },
+    stage: st.stage,
+    lostReason: st.lostReason,
+    follow: note ? { id: 'me-follow', at: str(f.dataCadastro).replace(' ', 'T').slice(0, 16), by: str(f.usuario) || undefined, text: note } : undefined,
+    createdAt: isoDate(str(f?.dataCadastro)) || isoDate(b.dataretorno) || today,
+  };
+}
+
+/** Interessados a gravar. A etapa mudada à mão no CRM é mantida (a não ser que o Me Eventos diga que fechou). */
+export function planLeads(budgets, crmLeads, contracts, today, clients = []) {
+  const byId = new Map(crmLeads.map((l) => [l.id, l]));
+  const byEvent = new Map(contracts.filter((c) => c.meId).map((c) => [c.meId, c]));
+  const clientName = new Map(clients.map((c) => [c.id, c.name]));
+  // Orçamento aprovado sem o nº do evento: acha o contrato pela data do evento e pelo nome.
+  const byDateName = (b) => contracts.find((c) => c.eventDate === isoDate(b.dataevento) && c.status !== 'Cancelado'
+    && (sameName(str(b.nome), `${c.title} ${clientName.get(c.clientId) ?? ''}`) || sameName(clientName.get(c.clientId) ?? '', str(b.nome))));
+  const out = [];
+  for (const b of budgets) {
+    const id = `me-o-${b.id}`;
+    const old = byId.get(id);
+    const contract = (str(b.idevento) && str(b.idevento) !== '0' ? byEvent.get(str(b.idevento)) : undefined)
+      ?? (str(b.status) === 'Aprovado' ? byDateName(b) : undefined);
+    const m = mapLead(b, { today, contract });
+    const snap = JSON.stringify([m.me, m.stage, m.follow?.text ?? '']);
+    let lead;
+    if (!old) {
+      lead = { id, ...m.me, stage: m.stage, stageAt: today, lostReason: m.lostReason, history: m.follow ? [m.follow] : [], createdAt: m.createdAt, meId: str(b.id), meStage: m.stage, meSnap: snap };
+    } else {
+      if (old.meSnap === snap && (!contract || old.contractId === contract.id)) continue;
+      const movedInCrm = old.meStage && old.stage !== old.meStage;
+      const stage = movedInCrm && m.stage !== 'Fechado' ? old.stage : m.stage;
+      const history = (old.history ?? []).filter((h) => h.id !== 'me-follow');
+      if (m.follow) history.unshift(m.follow);
+      lead = { ...old, ...Object.fromEntries(Object.entries(m.me).filter(([, v]) => v !== undefined)), stage,
+        stageAt: stage !== old.stage ? today : old.stageAt, lostReason: stage === 'Perdido' ? old.lostReason ?? m.lostReason : undefined,
+        history, meStage: m.stage, meSnap: snap };
+    }
+    if (contract) { lead.contractId = contract.id; lead.clientId = contract.clientId; }
+    for (const k of Object.keys(lead)) if (lead[k] === undefined) delete lead[k];
+    out.push(lead);
+  }
+  return out;
+}
