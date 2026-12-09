@@ -62,6 +62,8 @@ export interface Contract {
   clauses: string;
   notes?: string;
   seller?: string;
+  /** Evento do Google Agenda que deu origem a este contrato. */
+  googleUid?: string;
   createdAt: string;
   signedAt?: string;
 }
@@ -121,3 +123,19 @@ export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'pay
 export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables'];
 
 export type DueStatus = 'Pago' | 'Vencido' | 'Vence hoje' | 'A vencer';
+
+/** Agenda do Google ligada ao CRM (endereço secreto iCal; só a Diretoria vê o endereço). */
+export interface GoogleCalendar { id: string; name: string; color: string; url: string }
+
+export interface GoogleEvent {
+  uid: string;
+  calendarId: string;
+  title: string;
+  date: string;
+  endDate: string;
+  start: string;
+  end: string;
+  allDay: boolean;
+  location: string;
+  description: string;
+}

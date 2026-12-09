@@ -91,7 +91,8 @@ begin
 end $$;
 
 drop policy if exists "equipe le config" on public.settings;
-create policy "equipe le config" on public.settings for select using (public.is_active_user());
+-- O endereço secreto da agenda do Google (google_calendars) só a Diretoria lê; a equipe vê os eventos pelo servidor.
+create policy "equipe le config" on public.settings for select using (public.is_active_user() and key <> 'google_calendars');
 drop policy if exists "diretoria altera config" on public.settings;
 create policy "diretoria altera config" on public.settings for all using (public.is_diretoria()) with check (public.is_diretoria());
 

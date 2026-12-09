@@ -3,6 +3,7 @@ import { useStore } from '../lib/store';
 import { DEFAULT_CLAUSES } from '../lib/seed';
 import type { Company } from '../lib/types';
 import { Card, Field, Input, PageHeader, TextArea } from '../components/ui';
+import GoogleCalendarsCard from '../components/GoogleCalendarsCard';
 
 export default function Configuracoes() {
   const { company, saveCompany } = useStore();
@@ -20,8 +21,8 @@ export default function Configuracoes() {
 
   return (
     <>
-      <PageHeader title="Configurações" subtitle="Dados da empresa que saem no contrato e cláusulas padrão"
-        action={<button className="btn-primary" disabled={busy} onClick={submit}>{busy ? 'Salvando…' : 'Salvar'}</button>} />
+      <PageHeader title="Configurações" subtitle="Dados da empresa que saem no contrato, cláusulas padrão e agenda do Google"
+        action={<button className="btn-primary" disabled={busy} onClick={submit}>{busy ? 'Salvando…' : 'Salvar empresa e cláusulas'}</button>} />
       {msg && <p className="mb-4 rounded-md bg-soft px-3 py-2 text-sm">{msg}</p>}
       <div className="grid gap-4 xl:grid-cols-3">
         <Card title="Empresa (CONTRATADA)">
@@ -41,6 +42,7 @@ export default function Configuracoes() {
           <TextArea rows={26} value={c.clauses} onChange={(e) => set('clauses', e.target.value)} className="font-mono text-xs leading-relaxed" />
           <p className="mt-1 text-xs text-muted">Vale para contratos novos. Separe cada cláusula com uma linha em branco; a primeira linha (ex.: "1. DO OBJETO") sai em negrito.</p>
         </Card>
+        <GoogleCalendarsCard />
       </div>
     </>
   );

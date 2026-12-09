@@ -11,14 +11,14 @@ mas com **projeto Supabase e projeto Vercel próprios**: os dados ficam totalmen
 | Tela | O que faz |
 |---|---|
 | Painel | Próximos eventos, orçamentos em aberto, a receber e a pagar do mês, contas vencendo |
-| Agenda de Eventos | Calendário do mês com todos os eventos (cor por situação). Clique num dia para criar evento |
+| Agenda de Eventos | Calendário do mês com todos os eventos (cor por situação) e, se ligada, a agenda do Google. Evento do Google vira contrato com um clique |
 | Contratos | Cliente, evento, serviços, desconto, parcelas, cláusulas e **PDF do contrato**. Avisa se já existe evento na mesma data |
 | Clientes | Cadastro PF/PJ, contratos do cliente e financeiro do cliente, botão de WhatsApp |
 | Contas a Receber | Parcelas dos contratos (geradas sozinhas quando o contrato fica **Assinado**) e outros recebimentos |
 | Contas a Pagar | Fornecedores, despesas fixas (dá para repetir por N meses) e custos ligados a um evento |
 | Fluxo de Caixa | Previsto × realizado por mês, resultado por evento e despesas por categoria |
 | Fornecedores | Cadastro com categoria e PIX |
-| Configurações | Dados da empresa que saem no contrato e as cláusulas padrão |
+| Configurações | Dados da empresa que saem no contrato, cláusulas padrão e agendas do Google |
 | Usuários | Criar usuários, perfis, senhas provisórias, esconder telas |
 
 ## Perfis
@@ -61,3 +61,13 @@ A chave *service_role* fica só no servidor (`api/users.js`); nunca coloque ela 
 | Menu e quem vê o quê | `NAV` em `src/components/Layout.tsx` e `src/main.tsx` |
 | Cores e fontes | `src/index.css` e `tailwind.config.js` |
 | Regras de acesso no banco | `supabase/schema.sql` |
+
+## Agenda do Google (só leitura)
+
+1. Rode uma vez no Supabase o arquivo `supabase/002_google_agenda.sql` (deixa o endereço secreto visível só para a Diretoria).
+2. No Google Agenda (computador, na conta do Google onde está a agenda): ⚙ **Configurações** → clique na agenda à esquerda →
+   **Integrar agenda** → copie o **Endereço secreto no formato iCal**.
+3. No CRM: **Configurações → Agenda do Google → Adicionar agenda**, cole o endereço, clique em **Testar** e em **Salvar agendas**.
+
+O servidor (`api/calendar.js`) busca a agenda no Google a cada vez que a tela Agenda abre. O Google pode levar alguns
+minutos para refletir mudanças nesse endereço.

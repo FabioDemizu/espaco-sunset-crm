@@ -113,9 +113,9 @@ function ContratoEditor() {
   const existing = id && id !== 'novo' ? contractById(id) : undefined;
 
   const [k, setK] = useState<Contract>(() => existing ?? {
-    id: newId(), number: 0, clientId: params.get('cliente') ?? '', eventType: 'Casamento', title: '', eventDate: params.get('data') ?? '',
-    startTime: '19:00', endTime: '02:00', guests: 0, items: [{ id: newId(), description: 'Locação do espaço', qty: 1, price: 0 }],
-    discount: 0, installments: [], status: 'Orçamento', clauses: company.clauses, notes: '', seller: user?.name, createdAt: todayISO(),
+    id: newId(), number: 0, clientId: params.get('cliente') ?? '', eventType: 'Casamento', title: params.get('titulo') ?? '', eventDate: params.get('data') ?? '',
+    startTime: params.get('inicio') || '19:00', endTime: params.get('fim') || '02:00', guests: 0, googleUid: params.get('google') || undefined, items: [{ id: newId(), description: 'Locação do espaço', qty: 1, price: 0 }],
+    discount: 0, installments: [], status: 'Orçamento', clauses: company.clauses, notes: params.get('obs') ?? '', seller: user?.name, createdAt: todayISO(),
   });
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
