@@ -130,3 +130,16 @@ etapa no card). Cada mudança e cada anotação ficam no histórico do interessa
   aprovado = Fechado; encerrado ou com data já passada = Perdido. A etapa que vocês mudarem no CRM é mantida.
 
 Rode uma vez no Supabase o arquivo `supabase/005_funil.sql` (cria a tabela do funil).
+
+## Estoque
+
+Tela **Estoque** (Operação): material de limpeza e descartáveis. Cada item tem unidade (fardo, galão, frasco…), valor
+unitário e um mínimo para avisar quando está acabando.
+
+- **Entrada:** compra (quantidade, valor pago por unidade e data). O valor do item passa a ser o da última compra.
+- **Retirar:** uso (quantidade, data que pegou, quem pegou e, se quiser, para qual evento).
+- **Contagem:** quando conferir o estoque e o número for outro, lance a quantidade contada (ela passa a valer).
+- A aba **Movimentações** mostra tudo por mês, item e tipo, com o total gasto.
+
+Com o estoque vazio, o botão **Cadastrar os itens básicos** cria: papel toalha, papel higiênico, sabonete líquido,
+multiuso, detergente, saco de lixo e álcool 70%. Rode uma vez no Supabase o arquivo `supabase/006_estoque.sql`.

@@ -58,6 +58,17 @@ export function withCompanyDefaults(saved?: Partial<Company> | null): Company {
 }
 
 /** Dados de exemplo para o modo de teste (sem Supabase). */
+/** Itens que já vêm cadastrados no estoque (quantidade e valor ficam para preencher). */
+export const DEFAULT_STOCK: { name: string; unit: string }[] = [
+  { name: 'Papel toalha (papel de mão)', unit: 'fardo' },
+  { name: 'Papel higiênico', unit: 'fardo' },
+  { name: 'Sabonete líquido', unit: 'galão' },
+  { name: 'Multiuso', unit: 'frasco' },
+  { name: 'Detergente', unit: 'frasco' },
+  { name: 'Saco de lixo', unit: 'pacote' },
+  { name: 'Álcool 70%', unit: 'litro' },
+];
+
 export function demoData(): Data {
   const d = plusDaysISO;
   return {
@@ -97,6 +108,13 @@ export function demoData(): Data {
       { id: 'a2', title: 'Degustação buffet · Ana & Pedro', kind: 'Degustação', date: d(6), start: '19:00', end: '21:00', clientId: 'c1', contractId: 'k1' },
       { id: 'a3', title: 'Revisar extintores', kind: 'Lembrete', date: d(0), start: '', end: '' },
     ],
+    stock: DEFAULT_STOCK.map((it, i) => ({
+      ...it, id: `st${i}`, createdAt: d(-30), price: [32, 45, 18, 12, 3.5, 25, 14][i], min: [2, 2, 2, 2, 5, 2, 2][i],
+      moves: [
+        { id: `st${i}a`, type: 'entrada' as const, date: d(-30), qty: [6, 4, 5, 6, 12, 5, 4][i], price: [32, 45, 18, 12, 3.5, 25, 14][i], by: 'Diretoria Sunset', note: 'Contagem inicial' },
+        { id: `st${i}b`, type: 'saida' as const, date: d(-4), qty: [3, 2, 2, 3, 6, 2, 1][i], price: [32, 45, 18, 12, 3.5, 25, 14][i], by: 'Equipe de limpeza', contractId: 'k1' },
+      ],
+    })),
     leads: [
       { id: 'l1', name: 'Juliana Prado', phone: '(19) 99111-2233', eventType: 'Casamento', eventDate: d(240), guests: 150, value: 18500, stage: 'Novo', stageAt: d(-1), source: 'Instagram', seller: 'Comercial Sunset', nextContact: d(0), createdAt: d(-1), history: [] },
       { id: 'l2', name: 'Família Rocha (15 anos da Bia)', phone: '(19) 98222-4455', eventType: '15 Anos', eventDate: d(150), guests: 120, value: 14200, stage: 'Visita agendada', stageAt: d(-3), source: 'Indicação de cliente', seller: 'Comercial Sunset', nextContact: d(2), createdAt: d(-10),

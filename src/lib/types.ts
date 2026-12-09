@@ -179,6 +179,36 @@ export interface Lead {
   meSnap?: string;
 }
 
+export const STOCK_UNITS = ['unidade', 'pacote', 'fardo', 'rolo', 'frasco', 'litro', 'galão', 'caixa', 'kg'] as const;
+
+/** Entrada (compra), retirada (uso) ou ajuste de contagem. */
+export interface StockMove {
+  id: string;
+  type: 'entrada' | 'saida' | 'ajuste';
+  date: string;
+  /** Quantidade (no ajuste: a quantidade contada, que passa a ser o estoque). */
+  qty: number;
+  /** Valor unitário na data (compra: o que foi pago; retirada: o custo do item). */
+  price?: number;
+  /** Quem pegou / quem lançou. */
+  by?: string;
+  contractId?: string;
+  note?: string;
+}
+
+/** Item do estoque (material de limpeza, descartáveis…). */
+export interface StockItem {
+  id: string;
+  name: string;
+  unit: string;
+  /** Valor unitário atual (o da última compra). */
+  price: number;
+  /** Avisa quando o estoque chegar nesta quantidade. */
+  min: number;
+  moves: StockMove[];
+  createdAt: string;
+}
+
 export interface Company {
   name: string;
   legalName: string;
@@ -208,11 +238,12 @@ export interface Data {
   payables: Payable[];
   appointments: Appointment[];
   leads: Lead[];
+  stock: StockItem[];
   company: Company;
 }
 
-export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables' | 'appointments' | 'leads';
-export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments', 'leads'];
+export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables' | 'appointments' | 'leads' | 'stock';
+export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments', 'leads', 'stock'];
 
 export type DueStatus = 'Pago' | 'Vencido' | 'Vence hoje' | 'A vencer';
 
