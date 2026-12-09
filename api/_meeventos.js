@@ -1,0 +1,314 @@
+// Me Eventos → CRM. Funções puras (sem rede), usadas pela sincronização em api/meeventos-sync.js.
+// Tudo o que vem do Me Eventos ganha um id fixo ("me-…"), então sincronizar de novo atualiza em vez de duplicar.
+
+export const API_PATH = '/api/v1';
+
+const str = (v) => (v == null ? '' : String(v)).trim();
+const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0; };
+const isoDate = (v) => { const s = str(v).slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) && !s.startsWith('0000') ? s : ''; };
+const digits = (v) => str(v).replace(/\D/g, '');
+export const norm = (v) => str(v).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const titleCase = (v) => str(v).toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+const sameText = (a, b) => norm(a) === norm(b);
+
+const EVENT_TYPE = { Debutante: '15 Anos', 'Aniversário': 'Aniversário', Workshop: 'Corporativo' };
+const KNOWN_TYPES = ['Casamento', 'Aniversário', '15 Anos', 'Formatura', 'Corporativo', 'Confraternização', 'Chá de Bebê', 'Batizado', 'Bodas', 'Outro'];
+export function eventType(t) {
+  const v = EVENT_TYPE[str(t)] ?? str(t);
+  return KNOWN_TYPES.find((k) => sameText(k, v)) ?? 'Outro';
+}
+
+export function contractStatus(s) {
+  if (s === 'Cancelado') return 'Cancelado';
+  if (s === 'Eventos Anteriores') return 'Realizado';
+  return 'Assinado';
+}
+
+const METHODS = { 'Boleto Bancário': 'Boleto', Boleto: 'Boleto', PIX: 'PIX', Pix: 'PIX', Dinheiro: 'Dinheiro', Cheque: 'Cheque', 'Cartão de Crédito': 'Cartão de crédito', 'Cartão de Débito': 'Cartão de débito', 'Transferência': 'Transferência' };
+const method = (m) => METHODS[str(m)] ?? (str(m) && str(m) !== 'Não Informado' ? str(m) : undefined);
+
+export const clientId = (meId) => `me-c-${meId}`;
+export const contractId = (meId) => `me-e-${meId}`;
+export const installmentId = (finId) => `f${finId}`;
+
+/** Cliente do Me Eventos no formato do CRM. */
+export function mapClient(c) {
+  const pj = str(c.tipocadastro) === '1';
+  const join = (...p) => p.map(str).filter(Boolean).join(', ');
+  const street = pj && str(c.enderecopj) ? join(`${str(c.enderecopj)} ${str(c.numeropj)}`.trim(), c.complementopj, c.bairropj, c.ceppj && `CEP ${str(c.ceppj)}`)
+    : join(`${str(c.endereco)} ${str(c.numero)}`.trim(), c.complemento, c.bairro, c.cep && `CEP ${str(c.cep)}`);
+  const city = pj && str(c.cidadepj) ? [str(c.cidadepj), str(c.estadopj)].filter(Boolean).join(' - ') : [str(c.cidade), str(c.estado)].filter(Boolean).join(' - ');
+  const phone = str(c.celular) || str(c.telefone) || str(c.telefone2);
+  const notes = [str(c.anotacoes), str(c.profissao) && `Profissão: ${str(c.profissao)}`, str(c.estadocivil) && `Estado civil: ${str(c.estadocivil)}`,
+    str(c.nacionalidade) && `Nacionalidade: ${str(c.nacionalidade)}`, isoDate(c.datadenascimento) && `Nascimento: ${isoDate(c.datadenascimento).split('-').reverse().join('/')}`,
+    str(c.email2) && `Outro e-mail: ${str(c.email2)}`, str(c.telefone) && str(c.telefone) !== phone && `Telefone: ${str(c.telefone)}`].filter(Boolean).join('\n');
+  return {
+    id: clientId(c.id),
+    kind: pj ? 'PJ' : 'PF',
+    name: pj ? str(c.razaosocial) || str(c.nomefantasia) || str(c.nome) : str(c.nome),
+    doc: pj ? str(c.cnpjpj) || str(c.cpf) : str(c.cpf),
+    rg: str(c.rg) || undefined,
+    phone,
+    email: str(c.email),
+    address: street,
+    city,
+    ...(pj ? { repName: str(c.responsavel) || str(c.nome), repCpf: str(c.cnpjpj) ? str(c.cpf) || undefined : undefined } : {}),
+    notes: notes || undefined,
+    createdAt: isoDate(c.datadecadastro) || new Date().toISOString().slice(0, 10),
+    meId: str(c.id),
+  };
+}
+
+/** Acha, entre os clientes já cadastrados no CRM, o mesmo cliente (CPF/CNPJ, ou nome igual). */
+export function findExistingClient(mapped, crmClients) {
+  const byMe = crmClients.find((x) => x.meId === mapped.meId || x.id === mapped.id);
+  if (byMe) return byMe;
+  const doc = digits(mapped.doc);
+  if (doc.length >= 11) { const d = crmClients.find((x) => digits(x.doc) === doc && !x.meId); if (d) return d; }
+  const name = norm(mapped.name);
+  if (name.split(' ').length >= 2) {
+    const n = crmClients.filter((x) => norm(x.name) === name && !x.meId);
+    if (n.length === 1) return n[0];
+  }
+  return undefined;
+}
+
+/** Junta o que veio do Me Eventos com o que já está no CRM: campo vazio no Me Eventos não apaga o do CRM. */
+export function mergeClient(existing, mapped) {
+  if (!existing) return mapped;
+  const out = { ...existing, meId: mapped.meId };
+  for (const [k, v] of Object.entries(mapped)) {
+    if (k === 'id' || k === 'createdAt') continue;
+    if (v !== undefined && v !== '' && (existing[k] === undefined || existing[k] === '' || k === 'phone' || k === 'email' || k === 'address' || k === 'city' || k === 'doc')) out[k] = v;
+  }
+  return out;
+}
+
+const finDue = (f) => isoDate(f.data_vencimento) || isoDate(f.datapagamento) || isoDate(f.datacompetencia);
+const finTotal = (f) => num(num(f.valor) + num(f.juros) + num(f.multa) - num(f.desconto));
+function finDescription(f) {
+  const d = titleCase(f.descricao).replace(/\s+/g, ' ');
+  const n = Number(f.numeroparcela) || 0;
+  if (!d || /^parcelas?$/i.test(d)) return n ? `Parcela ${n}` : 'Parcela';
+  return n > 1 && !/\d/.test(d) ? `${d} ${n}` : d;
+}
+
+/** Monta o contrato do CRM para um evento do Me Eventos (com as parcelas do financeiro). */
+export function mapContract(ev, fins, { existing, clientId: cid, number, seller }) {
+  const rows = [...fins].sort((a, b) => finDue(a).localeCompare(finDue(b)) || (Number(a.numeroparcela) || 0) - (Number(b.numeroparcela) || 0));
+  const meInst = rows.map((f) => ({ id: installmentId(f.id), due: finDue(f), amount: num(f.valor), description: finDescription(f), method: method(f.mododepagamento) }));
+  const total = num(meInst.reduce((s, p) => s + p.amount, 0));
+  const notes = [str(ev.observacao), str(ev.informacoes), `Importado do Me Eventos (evento nº ${ev.id}${str(ev.codigointerno) ? `, código ${str(ev.codigointerno)}` : ''}).`].filter(Boolean).join('\n');
+  const base = {
+    clientId: cid,
+    eventType: eventType(ev.tipoEvento),
+    title: str(ev.nomeevento) || `${str(ev.tipoEvento)} ${str(ev.nomeCliente)}`.trim(),
+    eventDate: isoDate(ev.dataevento),
+    startTime: str(ev.horaevento).slice(0, 5),
+    guests: Number(ev.convidados) || 0,
+    status: contractStatus(ev.status),
+    meId: str(ev.id),
+  };
+  if (!existing) {
+    return {
+      id: contractId(ev.id), number, ...base, endTime: '', durationHours: undefined,
+      items: [{ id: 'me-total', description: 'Locação do espaço', qty: 1, price: total, details: '' }],
+      discount: 0, installments: meInst, clauses: '', contractDate: isoDate(ev.datadecadastro) || undefined,
+      notes, seller: seller || undefined, createdAt: isoDate(ev.datadecadastro) || new Date().toISOString().slice(0, 10),
+      signedAt: base.status === 'Cancelado' ? undefined : isoDate(ev.datadecadastro) || undefined,
+      meCancelled: base.status === 'Cancelado' || undefined,
+    };
+  }
+  // Já existe: atualiza o que é do Me Eventos e preserva o que foi feito no CRM (itens extras, texto, desconto…).
+  const own = (existing.installments ?? []).filter((p) => !/^f\d+$/.test(p.id));
+  const items = existing.items?.length === 1 && existing.items[0].id === 'me-total' ? [{ ...existing.items[0], price: total }] : existing.items;
+  // Um cancelamento feito no CRM não é desfeito pela sincronização.
+  const status = existing.status === 'Cancelado' && base.status !== 'Cancelado' && !existing.meCancelled ? 'Cancelado' : base.status;
+  return {
+    ...existing, ...base, status, number: existing.number || number, items,
+    installments: [...own, ...meInst].sort((a, b) => a.due.localeCompare(b.due)),
+    notes: existing.notes && existing.notes.includes('Importado do Me Eventos') ? notes : [existing.notes, notes].filter(Boolean).join('\n'),
+    seller: existing.seller || seller || undefined,
+    meCancelled: base.status === 'Cancelado' || undefined,
+  };
+}
+
+/** Conta a receber de uma parcela do financeiro do Me Eventos (mesmo id que a tela de contrato usa). */
+export function mapReceivable(f, contract, existing) {
+  const paid = str(f.pago) === 'sim';
+  const r = {
+    ...(existing ?? {}),
+    id: `${contract.id}:${installmentId(f.id)}`,
+    contractId: contract.id,
+    clientId: contract.clientId,
+    description: `Contrato nº ${contract.number} · ${finDescription(f)}`,
+    due: finDue(f),
+    amount: num(f.valor),
+    method: method(f.mododepagamento) ?? existing?.method,
+    meId: str(f.id),
+  };
+  if (paid) { r.paidAt = isoDate(f.datapagamento) || r.due; r.paidAmount = finTotal(f); }
+  else if (existing?.paidAt && !existing.mePaid) { /* baixa feita no CRM: mantém */ }
+  else { delete r.paidAt; delete r.paidAmount; }
+  r.mePaid = paid || undefined;
+  if (!r.method) delete r.method;
+  return r;
+}
+
+// ---------------------------------------------------------------------------
+// Receitas da planilha de caixa que são o mesmo pagamento de uma parcela do Me Eventos.
+// ---------------------------------------------------------------------------
+const STOP = new Set(['DE', 'DA', 'DO', 'DOS', 'DAS', 'E', 'EVENTO', 'PARCELA', 'PARCELAS', 'ENTRADA', 'REF', 'AO', 'PIX', 'TED', 'SINAL']);
+const tokens = (s) => norm(s).split(' ').filter((t) => t.length >= 3 && !STOP.has(t) && !/^\d+$/.test(t));
+const days = (a, b) => Math.abs((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86400000);
+
+/** Mesma pessoa? Primeiro nome igual e, se os dois tiverem sobrenome, pelo menos um sobrenome em comum. */
+export function sameName(meName, text) {
+  const a = tokens(meName); const b = new Set(tokens(text));
+  if (!a.length || !b.has(a[0])) return false;
+  return a.length < 2 || a.slice(1).some((t) => b.has(t));
+}
+
+/**
+ * paid: [{ id, date, amount, name }] pagamentos do Me Eventos; receitas: [{ id, date, amount, name }] da planilha.
+ * Devolve Map(idDaPlanilha → [ids do Me Eventos]). Passos, do mais seguro ao mais solto:
+ * 1) mesmo valor, mesmo nome, até 7 dias; 2) mesmo valor, até 7 dias; 3) mesmo nome, valor quase igual (centavos), até 45 dias;
+ * 4) mesmo nome: um PIX da planilha que pagou 2 ou 3 parcelas juntas (soma igual), até 60 dias.
+ */
+export function matchPlanilha(paid, receitas) {
+  const out = new Map();
+  const used = new Set();
+  const near = (a, b) => Math.abs(a - b) <= Math.max(5, b * 0.01);
+  const pass = (ok) => {
+    for (const p of paid) {
+      if (used.has(p.id)) continue;
+      let best; let bestD = Infinity;
+      for (const r of receitas) {
+        if (out.has(r.id)) continue;
+        const d = days(r.date, p.date);
+        if (ok(p, r, d) && d < bestD) { best = r; bestD = d; }
+      }
+      if (best) { out.set(best.id, [p.id]); used.add(p.id); }
+    }
+  };
+  const exact = (p, r) => Math.abs(r.amount - p.amount) <= 0.01;
+  pass((p, r, d) => exact(p, r) && d <= 7 && sameName(p.name, r.name));
+  pass((p, r, d) => exact(p, r) && d <= 7);
+  pass((p, r, d) => near(r.amount, p.amount) && d <= 45 && sameName(p.name, r.name));
+  for (const r of receitas) {
+    if (out.has(r.id)) continue;
+    const c = paid.filter((p) => !used.has(p.id) && days(r.date, p.date) <= 60 && sameName(p.name, r.name)).slice(0, 14);
+    let hit;
+    for (let i = 0; i < c.length && !hit; i++) for (let j = i + 1; j < c.length && !hit; j++) {
+      if (near(c[i].amount + c[j].amount, r.amount)) hit = [c[i], c[j]];
+      for (let k = j + 1; k < c.length && !hit; k++) if (near(c[i].amount + c[j].amount + c[k].amount, r.amount)) hit = [c[i], c[j], c[k]];
+    }
+    if (hit) { out.set(r.id, hit.map((p) => p.id)); hit.forEach((p) => used.add(p.id)); }
+  }
+  return out;
+}
+
+/** Comparação que não liga para a ordem das chaves (o banco devolve o JSON com outra ordem). */
+export function same(a, b) {
+  const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object'
+    ? Object.fromEntries(Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => [k, canon(v[k])])) : v);
+  return JSON.stringify(canon(a)) === JSON.stringify(canon(b));
+}
+
+/**
+ * Calcula tudo o que a sincronização vai gravar, sem tocar no banco.
+ * me: { events, financial, clients, budgets } (listas completas da API)
+ * crm: { clients, contracts, receivables } (como estão no CRM agora)
+ */
+export function planSync(me, crm, { replaced = [] } = {}) {
+  const meClients = new Map(me.clients.map((c) => [str(c.id), c]));
+  const sellers = new Map((me.budgets ?? []).map((b) => [str(b.id), str(b.vendedor)]));
+  const finByEvent = new Map();
+  for (const f of me.financial) {
+    if (str(f.tipocobranca) && str(f.tipocobranca) !== 'Receita') continue;
+    const k = str(f.idevento);
+    if (!k || k === '0') continue;
+    if (!finByEvent.has(k)) finByEvent.set(k, []);
+    finByEvent.get(k).push(f);
+  }
+
+  const crmClients = [...crm.clients];
+  const clientUpserts = new Map();
+  const clientFor = (meId, fallbackName, phone) => {
+    const raw = meClients.get(str(meId)) ?? { id: str(meId) || `ev-${norm(fallbackName)}`, nome: fallbackName, celular: phone };
+    const mapped = mapClient(raw);
+    const existing = clientUpserts.get(mapped.meId) ?? findExistingClient(mapped, crmClients);
+    const merged = mergeClient(existing, mapped);
+    if (!existing) crmClients.push(merged);
+    else { const i = crmClients.indexOf(existing); if (i >= 0) crmClients[i] = merged; }
+    if (!existing || !same(existing, merged)) clientUpserts.set(mapped.meId, merged);
+    else clientUpserts.set(mapped.meId, existing);
+    return merged;
+  };
+
+  let nextNumber = crm.contracts.reduce((m, c) => Math.max(m, c.number || 0), 0) + 1;
+  const contractUpserts = [];
+  const receivableUpserts = [];
+  const receivableRemoves = [];
+  const conflicts = [];
+  const recById = new Map(crm.receivables.map((r) => [r.id, r]));
+
+  for (const ev of me.events) {
+    const client = clientFor(ev.idcliente, str(ev.nomeCliente) || 'Cliente sem nome', str(ev.celular));
+    const fins = finByEvent.get(str(ev.id)) ?? [];
+    let existing = crm.contracts.find((c) => c.meId === str(ev.id) || c.id === contractId(ev.id));
+    // Contrato que já tinha sido criado à mão no CRM para o mesmo cliente e data: liga em vez de duplicar.
+    if (!existing) existing = crm.contracts.find((c) => !c.meId && c.clientId === client.id && c.eventDate === isoDate(ev.dataevento));
+    const manual = existing && !existing.id.startsWith('me-e-');
+    const manualHasOwnInst = manual && (existing.installments ?? []).some((p) => !/^f\d+$/.test(p.id));
+    const k = mapContract(ev, manualHasOwnInst ? [] : fins, { existing, clientId: client.id, number: existing?.number || nextNumber, seller: sellers.get(str(ev.idorcamento)) });
+    if (!existing) nextNumber++;
+    if (manualHasOwnInst) {
+      conflicts.push(`${k.title} (${k.eventDate}): o contrato nº ${k.number} já tinha parcelas lançadas no CRM, então as do Me Eventos não foram copiadas.`);
+      if (!same(existing, k)) contractUpserts.push(k);
+      continue;
+    }
+    if (!existing || !same(existing, k)) contractUpserts.push(k);
+
+    const keep = new Set();
+    for (const f of fins) {
+      const id = `${k.id}:${installmentId(f.id)}`;
+      keep.add(id);
+      const old = recById.get(id);
+      const r = mapReceivable(f, k, old);
+      if (!old || !same(old, r)) receivableUpserts.push(r);
+    }
+    // Parcela apagada no Me Eventos: some do CRM também (se ainda não foi recebida no CRM).
+    for (const r of crm.receivables) {
+      if (r.contractId === k.id && /:f\d+$/.test(r.id) && !keep.has(r.id) && (!r.paidAt || r.mePaid)) receivableRemoves.push(r.id);
+    }
+  }
+
+  // Receitas da planilha de caixa que são o mesmo pagamento de uma parcela paga no Me Eventos.
+  const paid = receivableUpserts.concat(crm.receivables.filter((r) => r.mePaid && !receivableUpserts.some((u) => u.id === r.id)))
+    .filter((r) => r.paidAt && r.mePaid)
+    .map((r) => ({ id: r.id, date: r.paidAt, amount: r.paidAmount ?? r.amount, name: crmClients.find((c) => c.id === r.clientId)?.name ?? '' }));
+  const planilha = crm.receivables.filter((r) => r.id.startsWith('pl-r-') && r.paidAt)
+    .map((r) => ({ id: r.id, date: r.paidAt, amount: r.paidAmount ?? r.amount, name: `${r.description} ${r.notes ?? ''}` }));
+  // Pagamentos do Me Eventos que já "usaram" uma receita da planilha em sincronizações anteriores não entram de novo.
+  const alreadyUsed = new Set(replaced.flatMap((x) => x.me));
+  const matches = matchPlanilha(paid.filter((p) => !alreadyUsed.has(p.id)), planilha);
+  const planilhaRemoves = [...matches.keys()];
+  const replacedNext = [...replaced, ...[...matches].map(([pl, meR]) => ({ pl, me: meR }))];
+
+  // Receitas da planilha a partir do primeiro pagamento do Me Eventos que não casaram: podem ser duplicadas.
+  const firstMe = paid.reduce((m, p) => (p.date < m ? p.date : m), '9999');
+  const leftovers = planilha.filter((r) => !matches.has(r.id) && r.date >= firstMe && paid.some((p) => sameName(p.name, r.name)))
+    .map((r) => ({ id: r.id, date: r.date, amount: r.amount, name: r.name.split('\n')[0].slice(0, 80) }));
+
+  return {
+    clients: [...clientUpserts.values()].filter((c) => !crm.clients.some((x) => x.id === c.id && same(x, c))),
+    contracts: contractUpserts,
+    receivables: receivableUpserts,
+    receivableRemoves,
+    planilhaRemoves,
+    replaced: replacedNext,
+    leftovers,
+    conflicts,
+  };
+}

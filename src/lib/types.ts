@@ -34,6 +34,8 @@ export interface Client {
   repAddress?: string;
   notes?: string;
   createdAt: string;
+  /** Id do cliente no Me Eventos (quando veio de lá). */
+  meId?: string;
 }
 
 export interface Supplier {
@@ -81,6 +83,10 @@ export interface Contract {
   googleUid?: string;
   createdAt: string;
   signedAt?: string;
+  /** Id do evento no Me Eventos (quando veio de lá). */
+  meId?: string;
+  /** O Me Eventos marcou o evento como cancelado. */
+  meCancelled?: boolean;
 }
 
 export interface Receivable {
@@ -94,6 +100,10 @@ export interface Receivable {
   paidAt?: string;
   paidAmount?: number;
   notes?: string;
+  /** Id da parcela no financeiro do Me Eventos (quando veio de lá). */
+  meId?: string;
+  /** O Me Eventos diz que esta parcela foi paga. */
+  mePaid?: boolean;
 }
 
 export interface Payable {

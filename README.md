@@ -83,3 +83,34 @@ O texto do contrato fica em **Configurações → Modelo do contrato**. Os trech
 (empresa, locatário, evento, valores por extenso, nº de páginas…); a lista completa aparece na própria tela.
 `**texto**` sai em negrito, `# ` é título centralizado, `- ` é item de lista e `[[parcelas]]`, `[[assinaturas]]`,
 `[[testemunhas]]`, `[[nova pagina]]` montam essas partes. Cada contrato guarda o próprio texto e pode ser personalizado.
+
+## Me Eventos (sincronização)
+
+O CRM copia do Me Eventos, pela API oficial, **todo dia às 6h** (e pelo botão **Configurações → Me Eventos → Sincronizar agora**):
+
+- **eventos** → Contratos (Próximos = Assinado, Anteriores = Realizado, Cancelado = Cancelado; Debutante vira 15 Anos);
+- **clientes desses eventos** → Clientes (se o cliente já existe no CRM com o mesmo CPF/CNPJ ou nome, só completa os dados);
+- **financeiro** (parcelas) → Contas a Receber do contrato, já marcadas como recebidas quando estão pagas no Me Eventos;
+- **tudo o que a API devolve** (inclusive orçamentos) → tabela `meeventos_raw`, como cópia de segurança. O botão
+  **Baixar cópia completa** gera um arquivo `.json` com ela.
+
+Receitas da planilha de caixa que são o mesmo pagamento de uma parcela do Me Eventos (mesmo valor, data próxima, mesmo
+nome, ou um PIX que pagou 2–3 parcelas juntas) são trocadas pela parcela do Me Eventos, para não contar duas vezes. A
+importação da planilha também passa a pular essas receitas. As que sobram (vassourinha, frigobar, multa…) aparecem no
+resultado da sincronização para conferir.
+
+Sincronizar de novo não duplica nada (cada registro tem um id fixo `me-…`). Mudanças feitas no CRM são preservadas:
+itens, texto do contrato, desconto, parcelas extras e baixas feitas no CRM. Um cancelamento feito no CRM não é desfeito.
+
+**Configurar (uma vez):**
+
+1. Rode no Supabase o arquivo `supabase/004_meeventos.sql` (cria a tabela da cópia completa).
+2. No Me Eventos: **Loja de Apps → API Me Eventos** → copie o token. Não mande o token por WhatsApp, e-mail ou chat.
+3. Na Vercel: **Settings → Environment Variables**, cadastre:
+   - `MEEVENTOS_TOKEN` = o token;
+   - `MEEVENTOS_URL` = `https://app6.meeventos.com.br/espacosunset` (opcional, esse já é o padrão);
+   - `CRON_SECRET` = um texto longo qualquer (a Vercel usa para rodar a sincronização diária).
+4. **Redeploy** e depois **Configurações → Me Eventos → Sincronizar agora**.
+
+**Ao cancelar o plano do Me Eventos:** clique em **Desligar sincronização** (e, se quiser, em **Baixar cópia completa**
+antes). Tudo o que já foi copiado continua no CRM normalmente.

@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FileSpreadsheet, Loader2, Upload } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { brl, dateBR } from '../lib/format';
+import { alreadyFromMe, loadReplaced, type Replaced } from '../lib/meeventos';
 import { parseCaixa, toRecords, type CaixaEntry, type CaixaProblem, type SheetData, type SheetSummary } from '../lib/importCaixa';
 
 const monthName = (ym: string) => new Date(`${ym}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }).replace('.', '');
@@ -20,8 +21,18 @@ export default function ImportCaixa({ onDone }: { onDone: (msg?: string) => void
   const [p, setP] = useState<Parsed | null>(null);
   const [showWarn, setShowWarn] = useState(false);
 
-  const have = useMemo(() => new Set([...receivables, ...payables].map((r) => r.id)), [receivables, payables]);
+  const [replaced, setReplaced] = useState<Replaced[]>([]);
+  useEffect(() => { loadReplaced().then(setReplaced).catch(() => {}); }, []);
+
+  // Receitas da planilha que são o mesmo pagamento de uma parcela que já veio do Me Eventos: não entram de novo.
+  const recIds = useMemo(() => new Set(receivables.map((r) => r.id)), [receivables]);
+  const fromMe = useMemo(() => {
+    const rec = (p?.entries ?? []).filter((e) => e.tipo === 'receita' && !recIds.has(e.id));
+    return alreadyFromMe(rec.map((e) => ({ id: e.id, date: e.date, amount: e.amount, name: e.name })), receivables, clients, replaced);
+  }, [p, recIds, receivables, clients, replaced]);
+  const have = useMemo(() => new Set([...recIds, ...payables.map((r) => r.id), ...fromMe]), [recIds, payables, fromMe]);
   const fresh = useMemo(() => p?.entries.filter((e) => !have.has(e.id)) ?? [], [p, have]);
+  const dupMe = useMemo(() => (p?.entries ?? []).filter((e) => fromMe.has(e.id) && !recIds.has(e.id)), [p, fromMe, recIds]);
 
   const months = useMemo(() => {
     const m = new Map<string, { rec: number; desp: number; n: number; novos: number }>();
@@ -106,6 +117,12 @@ export default function ImportCaixa({ onDone }: { onDone: (msg?: string) => void
               </tbody>
             </table>
           </div>
+
+          {dupMe.length > 0 && (
+            <p className="rounded-lg bg-soft p-3 text-sm">
+              <b>{dupMe.length} receitas ({brl(dupMe.reduce((t, e) => t + e.amount, 0))})</b> não serão importadas porque são o mesmo pagamento de parcelas que já vieram do Me Eventos.
+            </p>
+          )}
 
           {(warns.length > 0 || p.problems.length > 0 || p.skipped.length > 0) && (
             <div className="rounded-lg bg-warn/10 p-3 text-sm">

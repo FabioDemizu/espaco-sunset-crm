@@ -5,6 +5,7 @@ import { CONTRACT_FIELDS } from '../lib/contractTemplate';
 import type { Company } from '../lib/types';
 import { Card, Field, Input, PageHeader, TextArea } from '../components/ui';
 import GoogleCalendarsCard from '../components/GoogleCalendarsCard';
+import MeEventosCard from '../components/MeEventosCard';
 
 export default function Configuracoes() {
   const { company, saveCompany } = useStore();
@@ -22,7 +23,7 @@ export default function Configuracoes() {
 
   return (
     <>
-      <PageHeader title="Configurações" subtitle="Dados da empresa que saem no contrato, modelo do contrato e agenda do Google"
+      <PageHeader title="Configurações" subtitle="Dados da empresa, modelo do contrato, Me Eventos e agenda do Google"
         action={<button className="btn-primary" disabled={busy} onClick={submit}>{busy ? 'Salvando…' : 'Salvar empresa e modelo'}</button>} />
       {msg && <p className="mb-4 rounded-md bg-soft px-3 py-2 text-sm">{msg}</p>}
       <div className="grid gap-4 xl:grid-cols-3">
@@ -54,6 +55,7 @@ export default function Configuracoes() {
             </ul>
           </details>
         </Card>
+        <MeEventosCard />
         <GoogleCalendarsCard />
       </div>
     </>
