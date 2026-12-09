@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Paleta "pôr do sol": laranja-coral, com fundo creme claro. */
+:root {
+  --bg: 250 247 244; --card: 255 255 255; --fg: 30 24 28; --muted: 115 106 112;
+  --line: 234 226 222; --soft: 246 240 236; --primary: 234 88 48; --accent: 190 50 110; --side: 255 255 255;
+  --ok: 22 163 74; --warn: 217 119 6; --info: 37 99 235; --danger: 220 38 38;
+}
+html, body, #root { min-height: 100%; }
+body { @apply bg-bg text-fg font-sans antialiased; }
+h1, h2, h3 { text-wrap: balance; }
+
+@layer components {
+  .card { @apply rounded-xl border border-line bg-card shadow-sm; }
+  .card-title { @apply font-display text-lg font-semibold tracking-wide; }
+  .input { @apply h-10 w-full rounded-md border border-line bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20; }
+  textarea.input { @apply h-auto py-2; }
+  .label { @apply mb-1 block text-xs font-medium text-fg/80; }
+  .btn { @apply inline-flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40; }
+  .btn-primary { @apply btn bg-primary text-white hover:brightness-110; }
+  .btn-outline { @apply btn border border-line bg-card hover:bg-soft; }
+  .btn-ghost { @apply btn hover:bg-soft; }
+  .th { @apply px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted; }
+  .td { @apply px-3 py-3 align-middle; }
+  .sunset { background: linear-gradient(90deg, #f59e0b, rgb(var(--primary)), rgb(var(--accent))); }
+}
+.tabular { font-variant-numeric: tabular-nums; }

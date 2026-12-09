@@ -1,0 +1,117 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { supabaseClient } from './auth';
+import { DEFAULT_COMPANY, demoData } from './seed';
+import { TABLES, type Company, type Data, type Table } from './types';
+
+/**
+ * Onde os dados ficam:
+ * - Supabase (produção): tabelas com o conteúdo em "data" (json), compartilhadas pela equipe em tempo real.
+ * - Teste local: tudo salvo neste navegador, começando com exemplos.
+ */
+export interface DataBackend {
+  mode: 'supabase' | 'local';
+  load(): Promise<Data>;
+  save(table: Table, row: { id: string }): Promise<void>;
+  remove(table: Table, id: string): Promise<void>;
+  saveCompany(c: Company): Promise<void>;
+  subscribe(onChange: () => void): () => void;
+}
+
+const LS = 'sunset-crm:data:v1';
+
+class LocalData implements DataBackend {
+  mode = 'local' as const;
+  private read(): Data {
+    try {
+      const raw = localStorage.getItem(LS);
+      if (raw) return { ...demoData(), ...JSON.parse(raw) };
+    } catch { /* recria */ }
+    const d = demoData();
+    this.write(d);
+    return d;
+  }
+  private write(d: Data) { try { localStorage.setItem(LS, JSON.stringify(d)); } catch { /* */ } }
+  async load() { return this.read(); }
+  async save(table: Table, row: { id: string }) {
+    const d = this.read();
+    const list = d[table] as { id: string }[];
+    const i = list.findIndex((x) => x.id === row.id);
+    if (i >= 0) list[i] = row; else list.push(row);
+    this.write(d);
+  }
+  async remove(table: Table, id: string) {
+    const d = this.read();
+    (d[table] as { id: string }[]) = (d[table] as { id: string }[]).filter((x) => x.id !== id);
+    this.write(d);
+  }
+  async saveCompany(c: Company) { const d = this.read(); d.company = c; this.write(d); }
+  subscribe() { return () => {}; }
+}
+
+function friendly(error: { code?: string; message: string }) {
+  if (error.code === '42501' || /row-level security/i.test(error.message)) return 'Seu perfil não tem permissão para esta alteração.';
+  if (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|could not find the table/i.test(error.message)) {
+    return 'As tabelas ainda não existem no Supabase. Rode o arquivo supabase/schema.sql no SQL Editor.';
+  }
+  return `Não foi possível salvar: ${error.message}`;
+}
+
+class SupabaseData implements DataBackend {
+  mode = 'supabase' as const;
+  constructor(private client: Promise<SupabaseClient>) {}
+
+  private async all(sb: SupabaseClient, table: Table) {
+    const rows: { data: unknown }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await sb.from(table).select('data').range(from, from + 999);
+      if (error) {
+        // Sem permissão (ex.: Comercial nas contas): só não carrega.
+        if (error.code === '42501') return [];
+        throw new Error(friendly(error));
+      }
+      rows.push(...(data ?? []));
+      if (!data || data.length < 1000) break;
+    }
+    return rows.map((r) => r.data);
+  }
+
+  async load(): Promise<Data> {
+    const sb = await this.client;
+    const lists = await Promise.all(TABLES.map((t) => this.all(sb, t)));
+    const { data: s } = await sb.from('settings').select('value').eq('key', 'company').maybeSingle();
+    const out = { company: { ...DEFAULT_COMPANY, ...((s?.value as Company | undefined) ?? {}) } } as Data;
+    TABLES.forEach((t, i) => { (out[t] as unknown[]) = lists[i]; });
+    return out;
+  }
+
+  async save(table: Table, row: { id: string }) {
+    const sb = await this.client;
+    const { error } = await sb.from(table).upsert({ id: row.id, data: row, updated_at: new Date().toISOString() });
+    if (error) throw new Error(friendly(error));
+  }
+
+  async remove(table: Table, id: string) {
+    const sb = await this.client;
+    const { error } = await sb.from(table).delete().eq('id', id);
+    if (error) throw new Error(friendly(error));
+  }
+
+  async saveCompany(c: Company) {
+    const sb = await this.client;
+    const { error } = await sb.from('settings').upsert({ key: 'company', value: c, updated_at: new Date().toISOString() });
+    if (error) throw new Error(friendly(error));
+  }
+
+  subscribe(onChange: () => void) {
+    let stop = () => {};
+    this.client.then((sb) => {
+      const ch = sb.channel('sunset-dados');
+      for (const t of [...TABLES, 'settings']) ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, onChange);
+      ch.subscribe();
+      stop = () => { sb.removeChannel(ch); };
+    });
+    return () => stop();
+  }
+}
+
+export const dataBackend: DataBackend = supabaseClient ? new SupabaseData(supabaseClient) : new LocalData();

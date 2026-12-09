@@ -1,0 +1,81 @@
+import type { Company, Data } from './types';
+import { plusDaysISO, todayISO } from './format';
+
+export const DEFAULT_CLAUSES = `1. DO OBJETO
+O presente contrato tem por objeto a locação do espaço e a prestação dos serviços descritos neste instrumento, para a realização do evento na data e horário indicados.
+
+2. DO PAGAMENTO
+O CONTRATANTE pagará o valor total acordado conforme as parcelas e vencimentos descritos neste contrato. O atraso no pagamento de qualquer parcela implicará multa de 2% (dois por cento) e juros de 1% (um por cento) ao mês.
+
+3. DA RESERVA DA DATA
+A data do evento somente será considerada reservada após a assinatura deste contrato e o pagamento da primeira parcela (sinal).
+
+4. DO CANCELAMENTO
+Em caso de cancelamento pelo CONTRATANTE, os valores pagos a título de sinal não serão devolvidos. Cancelamentos com menos de 60 (sessenta) dias da data do evento implicarão o pagamento de 50% (cinquenta por cento) do valor total do contrato.
+
+5. DO HORÁRIO
+O evento deverá respeitar o horário contratado. Horas excedentes, se autorizadas pela CONTRATADA, serão cobradas à parte.
+
+6. DA CONSERVAÇÃO DO ESPAÇO
+O CONTRATANTE se responsabiliza por danos causados ao espaço, mobiliário e equipamentos por si ou por seus convidados e fornecedores.
+
+7. DOS FORNECEDORES EXTERNOS
+Fornecedores contratados diretamente pelo CONTRATANTE deverão respeitar as normas do espaço e os horários de montagem e desmontagem informados pela CONTRATADA.
+
+8. DO FORO
+Fica eleito o foro da comarca da sede da CONTRATADA para dirimir quaisquer dúvidas oriundas deste contrato.`;
+
+export const DEFAULT_COMPANY: Company = {
+  name: 'Espaço Sunset',
+  legalName: 'Espaço Sunset Eventos',
+  cnpj: '',
+  address: '',
+  city: '',
+  phone: '',
+  email: '',
+  pix: '',
+  clauses: DEFAULT_CLAUSES,
+};
+
+/** Dados de exemplo para o modo de teste (sem Supabase). */
+export function demoData(): Data {
+  const d = plusDaysISO;
+  return {
+    company: DEFAULT_COMPANY,
+    clients: [
+      { id: 'c1', kind: 'PF', name: 'Ana Beatriz Lima', doc: '123.456.789-00', phone: '(11) 98888-1111', email: 'ana@email.com', address: 'Rua das Flores, 100', city: 'São Paulo/SP', createdAt: todayISO() },
+      { id: 'c2', kind: 'PJ', name: 'Tech Solutions Ltda', doc: '12.345.678/0001-90', phone: '(11) 3333-2222', email: 'eventos@techsolutions.com', address: 'Av. Paulista, 1000', city: 'São Paulo/SP', createdAt: todayISO() },
+    ],
+    suppliers: [
+      { id: 's1', name: 'Buffet Sabor & Arte', category: 'Buffet', phone: '(11) 97777-0000' },
+      { id: 's2', name: 'DJ Marcelo Som', category: 'Som e Iluminação', phone: '(11) 96666-0000' },
+    ],
+    contracts: [
+      {
+        id: 'k1', number: 1, clientId: 'c1', eventType: 'Casamento', title: 'Casamento Ana & Pedro', eventDate: d(45), startTime: '19:00', endTime: '03:00', guests: 180,
+        items: [{ id: 'i1', description: 'Locação do espaço (8 horas)', qty: 1, price: 18000 }, { id: 'i2', description: 'Decoração completa', qty: 1, price: 7000 }],
+        discount: 1000, status: 'Assinado', clauses: DEFAULT_CLAUSES, createdAt: d(-20), signedAt: d(-18),
+        installments: [
+          { id: 'p1', description: 'Sinal', due: d(-18), amount: 8000 },
+          { id: 'p2', description: 'Parcela 2', due: d(10), amount: 8000 },
+          { id: 'p3', description: 'Parcela 3', due: d(40), amount: 8000 },
+        ],
+      },
+      {
+        id: 'k2', number: 2, clientId: 'c2', eventType: 'Confraternização', title: 'Confraternização de fim de ano', eventDate: d(12), startTime: '20:00', endTime: '01:00', guests: 120,
+        items: [{ id: 'i3', description: 'Locação do espaço (5 horas)', qty: 1, price: 12000 }],
+        discount: 0, status: 'Enviado', clauses: DEFAULT_CLAUSES, createdAt: d(-3), installments: [{ id: 'p4', description: 'Pagamento único', due: d(5), amount: 12000 }],
+      },
+    ],
+    receivables: [
+      { id: 'k1:p1', contractId: 'k1', clientId: 'c1', description: 'Contrato nº 1 · Sinal', due: d(-18), amount: 8000, paidAt: d(-18), paidAmount: 8000, method: 'PIX' },
+      { id: 'k1:p2', contractId: 'k1', clientId: 'c1', description: 'Contrato nº 1 · Parcela 2', due: d(10), amount: 8000 },
+      { id: 'k1:p3', contractId: 'k1', clientId: 'c1', description: 'Contrato nº 1 · Parcela 3', due: d(40), amount: 8000 },
+    ],
+    payables: [
+      { id: 'pg1', supplierId: 's1', contractId: 'k1', category: 'Buffet', description: 'Buffet casamento Ana & Pedro (sinal)', due: d(3), amount: 6000 },
+      { id: 'pg2', payee: 'Companhia de Energia', category: 'Energia', description: 'Conta de luz', due: d(-2), amount: 1450 },
+      { id: 'pg3', supplierId: 's2', contractId: 'k1', category: 'Som e Iluminação', description: 'DJ casamento', due: d(45), amount: 2500 },
+    ],
+  };
+}
