@@ -61,10 +61,6 @@ export async function syncMeEventos(): Promise<MeSyncResult> {
 /** Modelo de orçamento (Produtos e Serviços do Me Eventos), com a descrição do que está incluso. */
 export interface MeTemplate { id: string; name: string; price: number; details: string; category?: string }
 export interface MeCatalog { at: string; items: MeTemplate[] }
-/** Serviço de um orçamento do Me Eventos, já no formato do CRM. */
-export interface MeBudgetItem { id: string; description: string; qty: number; price: number; details: string; meProductId?: string }
-/** Uma das propostas de um orçamento do Me Eventos ("main" = a que bate com o valor do orçamento). */
-export interface MeProposal { key: string; label: string; date: string; total: number; main: boolean; items: MeBudgetItem[] }
 
 /** Modelos guardados pela última sincronização (sem chamar o Me Eventos). */
 export const loadMeCatalog = () => setting<MeCatalog>('meeventos_catalog');
@@ -73,13 +69,10 @@ async function templates(body: Record<string, string>) {
   const res = await fetch('/api/meeventos-sync', { method: 'POST', headers: { Authorization: `Bearer ${supabaseClient ? await token() : ''}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error ?? `O Me Eventos não respondeu (erro ${res.status}).`);
-  return json as { catalog: MeCatalog | null; proposals?: MeProposal[] };
+  return json as { catalog: MeCatalog | null };
 }
 /** Busca de novo os modelos no Me Eventos (botão "Atualizar"). */
 export const refreshMeCatalog = async () => (await templates({ action: 'catalog' })).catalog;
-/** Propostas (serviços, valores e descrições) de um orçamento feito no Me Eventos. */
-export const fetchMeProposals = async (budgetId: string, value?: number) =>
-  (await templates({ action: 'budget-items', budget: budgetId, value: String(value ?? '') })).proposals ?? [];
 
 /** Baixa a cópia completa (tudo o que a API do Me Eventos devolveu) em um arquivo .json. */
 export async function downloadMeBackup() {

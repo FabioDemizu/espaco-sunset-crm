@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { ArrowLeft, CheckCircle2, ChevronDown, Download, FileDown, FileSignature, Library, Loader2, MessageCircle, Plus, RefreshCw, Trash2, X, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ChevronDown, FileDown, FileSignature, Library, Loader2, MessageCircle, Plus, RefreshCw, Trash2, X, XCircle } from 'lucide-react';
 import { contractTotal, newId, useStore } from '../lib/store';
 import { useAuth } from '../lib/auth';
 import { brl, dateBR, plusDaysISO, todayISO } from '../lib/format';
@@ -10,7 +10,7 @@ import { buildQuotePdf } from '../lib/quotePdf';
 import { EVENT_TYPES, QUOTE_STATUS, type Client, type Contract, type Lead, type LeadStage, type Quote, type QuoteStatus } from '../lib/types';
 import { Card, Confirm, Empty, Field, Input, Modal, NumberInput, PageHeader, Search, Select, Stat, TextArea } from '../components/ui';
 import SendPdfWhatsapp from '../components/SendPdfWhatsapp';
-import { fetchMeProposals, loadMeCatalog, refreshMeCatalog, type MeCatalog, type MeProposal, type MeTemplate } from '../lib/meeventos';
+import { loadMeCatalog, refreshMeCatalog, type MeCatalog, type MeTemplate } from '../lib/meeventos';
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const digits = (s: string) => s.replace(/\D/g, '');
@@ -101,7 +101,7 @@ export default function Orcamentos() {
 type Item = Quote['items'][number];
 const asItem = (t: { description?: string; name?: string; qty?: number; price: number; details?: string }): Item =>
   ({ id: newId(), description: t.description ?? t.name ?? '', qty: t.qty ?? 1, price: t.price, details: t.details ?? '' });
-/** Só a linha em branco do começo (nada escrito de verdade): pode ser trocada pelos itens do Me Eventos. */
+/** Só a linha em branco do começo (nada escrito de verdade): o primeiro modelo escolhido entra no lugar dela. */
 const isBlank = (items: Item[]) => items.every((i) => !i.details?.trim() && (!i.description.trim() || i.description === 'Locação do espaço'));
 
 /** Palavras do nome do modelo que combinam com o evento (tipo e dia da semana). */
@@ -197,9 +197,6 @@ function QuoteEditor() {
   const [del, setDel] = useState(false);
   const [meCatalog, setMeCatalog] = useState<MeCatalog | null>(null);
   const [picker, setPicker] = useState(false);
-  const [pulling, setPulling] = useState(false);
-  const [proposals, setProposals] = useState<MeProposal[]>([]);
-  const [usedProposal, setUsedProposal] = useState('');
   const set = <K extends keyof Quote>(key: K, v: Quote[K]) => { setK((p) => ({ ...p, [key]: v })); setMsg(''); setErr(''); };
   const setItem = (i: number, patch: Partial<Quote['items'][number]>) => set('items', k.items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
@@ -214,31 +211,6 @@ function QuoteEditor() {
     return m;
   }, [contracts, quotes, meCatalog]);
 
-  // Orçamento do Me Eventos ligado ao interessado: os serviços, valores e descrições vêm de lá.
-  const itemsRef = useRef(k.items);
-  itemsRef.current = k.items;
-  const meLead = leads.find((l) => l.id === k.leadId);
-  const meBudget = meLead?.meId;
-  const applyProposal = useCallback((p: MeProposal, all: MeProposal[]) => {
-    setK((q) => ({ ...q, items: p.items.map(asItem) }));
-    setUsedProposal(p.key);
-    const value = meLead?.value;
-    setMsg(`Serviços, valores e descrições puxados do orçamento nº ${meBudget} do Me Eventos${all.length > 1 ? ` (${p.label}, ${brl(p.total)})` : ''}.`
-      + (value && Math.abs(value - p.total) >= 0.01 ? ` Lá o valor negociado é ${brl(value)}: se for o caso, coloque a diferença no desconto.` : ''));
-  }, [meBudget, meLead?.value]);
-  const pullMe = useCallback(async (auto = false) => {
-    if (!meBudget) return;
-    setPulling(true); setErr('');
-    try {
-      const list = (await fetchMeProposals(meBudget, meLead?.value)).filter((p) => p.items.length);
-      setProposals(list);
-      if (!list.length) { if (!auto) setErr(`O orçamento nº ${meBudget} do Me Eventos não tem serviços cadastrados.`); return; }
-      if (!auto || isBlank(itemsRef.current)) applyProposal(list.find((p) => p.main) ?? list[0], list);
-    } catch (e) { if (!auto) setErr((e as Error).message); } finally { setPulling(false); }
-  }, [meBudget, meLead?.value, applyProposal]);
-  // Orçamento novo feito a partir de um interessado do Me Eventos: já traz os itens de lá.
-  useEffect(() => { if (!existing && meBudget) void pullMe(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const [confirmPull, setConfirmPull] = useState(false);
 
   const pickTemplate = (t: MeTemplate) => {
     setK((p) => ({ ...p, items: isBlank(p.items) ? [asItem(t)] : [...p.items, asItem(t)] }));
@@ -363,23 +335,7 @@ function QuoteEditor() {
           <Card title="Serviços e valores">
             <div className="mb-3 flex flex-wrap gap-2">
               <button className="btn-outline h-9 text-xs" onClick={() => setPicker(true)}><Library className="h-4 w-4" /> Modelos do Me Eventos</button>
-              {meBudget && <button className="btn-outline h-9 text-xs" disabled={pulling} onClick={() => (isBlank(k.items) ? pullMe() : setConfirmPull(true))}>
-                {pulling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Puxar itens do orçamento nº {meBudget} do Me Eventos</button>}
             </div>
-            {proposals.length > 1 && (
-              <div className="mb-3 rounded-md bg-soft p-3 text-xs">
-                <p className="mb-2 text-muted">No Me Eventos este orçamento tem {proposals.length} propostas. Clique para trocar:</p>
-                <div className="flex flex-wrap gap-2">
-                  {proposals.map((p) => (
-                    <button key={p.key} onClick={() => applyProposal(p, proposals)} aria-pressed={usedProposal === p.key}
-                      className={clsx('rounded-md border px-3 py-1.5 text-left', usedProposal === p.key ? 'border-primary bg-primary/10' : 'border-line bg-card hover:border-primary')}>
-                      <span className="font-semibold">{p.label}</span>{p.date && <span className="text-muted"> · {dateBR(p.date)}</span>} · <span className="tabular font-semibold">{brl(p.total)}</span>
-                      <span className="block max-w-[16rem] truncate text-muted">{p.items.map((i) => i.description).join(' + ')}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
             <datalist id="servicos">{[...catalog.keys()].map((d) => <option key={d} value={d} />)}</datalist>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-sm">
@@ -441,8 +397,6 @@ function QuoteEditor() {
       <Modal open={picker} title="Modelos de orçamento do Me Eventos" onClose={() => setPicker(false)}>
         {picker && <MeTemplates quote={k} catalog={meCatalog} onCatalog={setMeCatalog} onPick={pickTemplate} />}
       </Modal>
-      <Confirm open={confirmPull} title="Puxar itens do Me Eventos" message={<>Trocar os serviços deste orçamento pelos do orçamento nº {meBudget} do Me Eventos (com os valores e as descrições de lá)?</>}
-        confirmLabel="Trocar" onCancel={() => setConfirmPull(false)} onConfirm={() => { setConfirmPull(false); void pullMe(); }} />
       <Confirm open={del} title="Apagar orçamento" message={<>Apagar o orçamento nº {k.number}?</>} onCancel={() => setDel(false)} onConfirm={() => { remove('quotes', k.id); navigate('/orcamentos'); }} />
     </>
   );

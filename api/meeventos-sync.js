@@ -7,7 +7,7 @@
 //   MEEVENTOS_URL    endereço do sistema (padrão https://app6.meeventos.com.br/espacosunset)
 //   CRON_SECRET      qualquer texto longo; a Vercel usa para chamar a sincronização diária
 import { createClient } from '@supabase/supabase-js';
-import { API_PATH, mapBudgetProposals, mapCatalog, planLeads, planSync } from './_meeventos.js';
+import { API_PATH, mapCatalog, planLeads, planSync } from './_meeventos.js';
 
 const clean = (v) => String(v || '').trim().replace(/^['"`]+|['"`]+$/g, '').trim();
 function normalizeUrl(raw) {
@@ -151,21 +151,13 @@ export async function runSync(admin, { base, token, trigger }) {
   }
 }
 
-/** Atualiza os modelos (Produtos e Serviços) e, se pedido, devolve os itens de um orçamento do Me Eventos. */
-export async function readTemplates(admin, { base, token, action, budget, value }) {
-  const deadline = Date.now() + 60_000;
-  let saved = await getSetting(admin, 'meeventos_catalog');
-  // Os modelos mudam pouco: busca de novo só quando pedido, ou se a cópia tem mais de 1 hora.
-  if (action === 'catalog' || !saved?.items?.length || Date.now() - Date.parse(saved.at) > 3600_000) {
-    const items = mapCatalog(await fetchAll(base, token, 'products-services', deadline));
-    if (items.length) { saved = { at: new Date().toISOString(), items }; await setSetting(admin, 'meeventos_catalog', saved); }
-  }
-  const catalog = saved?.items ?? [];
-  if (action !== 'budget-items') return { catalog: saved };
-  const id = String(budget ?? '').replace(/\D/g, '');
-  if (!id) throw new MeError('Orçamento do Me Eventos não informado.');
-  const proposals = mapBudgetProposals(await fetchAll(base, token, 'orders', deadline, `idorcamento=${id}&field_sort=ordem&`), catalog, value);
-  return { catalog: saved, proposals };
+/** Busca de novo os modelos de orçamento (Produtos e Serviços) e guarda no CRM. */
+export async function readTemplates(admin, { base, token }) {
+  const items = mapCatalog(await fetchAll(base, token, 'products-services', Date.now() + 60_000));
+  if (!items.length) throw new MeError('O Me Eventos não devolveu nenhum produto ou serviço.');
+  const saved = { at: new Date().toISOString(), items };
+  await setSetting(admin, 'meeventos_catalog', saved);
+  return { catalog: saved };
 }
 
 export default async function handler(req, res) {
@@ -194,12 +186,12 @@ export default async function handler(req, res) {
   const { data: me } = await admin.from('profiles').select('role, active, name').eq('id', caller.user.id).single();
   if (!me || !me.active) return res.status(403).json({ error: 'Usuário sem acesso.' });
 
-  // Modelos e itens de orçamento: qualquer usuário ativo pode buscar (só leitura no Me Eventos).
+  // Modelos de orçamento: qualquer usuário ativo pode atualizar (só leitura no Me Eventos).
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body ?? {};
-  if (body.action === 'catalog' || body.action === 'budget-items') {
+  if (body.action === 'catalog') {
     if (!token) return res.status(400).json({ error: 'Falta cadastrar o token do Me Eventos na Vercel (MEEVENTOS_TOKEN).' });
     try {
-      return res.status(200).json(await readTemplates(admin, { base, token, action: body.action, budget: body.budget, value: body.value }));
+      return res.status(200).json(await readTemplates(admin, { base, token }));
     } catch (e) {
       return res.status(e instanceof MeError ? 400 : 500).json({ error: e instanceof MeError ? e.message : `Erro ao buscar no Me Eventos: ${e.message}` });
     }

@@ -169,9 +169,6 @@ Os serviços já usados aparecem como sugestão ao digitar. Condições e valida
   neste orçamento") vêm a cada sincronização. No orçamento, o botão **Modelos do Me Eventos** lista todos, com os
   que combinam com o tipo, o ano e o dia da semana do evento primeiro; **Usar** coloca o serviço com a descrição,
   que sai no PDF. O nome do modelo também aparece como sugestão ao digitar.
-- **Orçamento feito no Me Eventos:** se o interessado veio de lá, o orçamento novo já traz os serviços, valores e
-  descrições do orçamento do Me Eventos (botão **Puxar itens do orçamento nº …** para buscar de novo). Quando lá
-  há mais de uma proposta, todas aparecem para escolher; a que bate com o valor do orçamento já vem marcada.
 
 **Excluir no funil:** qualquer pessoa da equipe exclui um interessado pela ficha (**Excluir do funil**), pela lixeira
 que aparece ao passar o mouse no card, ou vários de uma vez na visão **Lista** (marque e clique em **Excluir
