@@ -165,6 +165,13 @@ Os serviços já usados aparecem como sugestão ao digitar. Condições e valida
 - **Aprovado: gerar contrato** cadastra o cliente (se precisar) e cria o contrato com os mesmos serviços e valores;
   quando o contrato é assinado, o interessado vai para **Fechado**.
 - Rode uma vez no Supabase o arquivo `supabase/008_orcamentos.sql` (ou o `004-008_tudo.sql`, que tem todos).
+- **Modelos do Me Eventos:** os Produtos e Serviços cadastrados no Me Eventos (nome, valor e o texto "Itens inclusos
+  neste orçamento") vêm a cada sincronização. No orçamento, o botão **Modelos do Me Eventos** lista todos, com os
+  que combinam com o tipo, o ano e o dia da semana do evento primeiro; **Usar** coloca o serviço com a descrição,
+  que sai no PDF. O nome do modelo também aparece como sugestão ao digitar.
+- **Orçamento feito no Me Eventos:** se o interessado veio de lá, o orçamento novo já traz os serviços, valores e
+  descrições do orçamento do Me Eventos (botão **Puxar itens do orçamento nº …** para buscar de novo). Quando lá
+  há mais de uma proposta, todas aparecem para escolher; a que bate com o valor do orçamento já vem marcada.
 
 **Excluir no funil:** qualquer pessoa da equipe exclui um interessado pela ficha (**Excluir do funil**), pela lixeira
 que aparece ao passar o mouse no card, ou vários de uma vez na visão **Lista** (marque e clique em **Excluir

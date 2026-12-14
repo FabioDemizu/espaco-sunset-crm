@@ -396,3 +396,90 @@ export function planLeads(budgets, crmLeads, contracts, today, clients = []) {
   }
   return out;
 }
+
+// ── Modelos de orçamento (Produtos e Serviços do Me Eventos) ────────────────────────────────────────────────
+
+const ENTITIES = { nbsp: '\u00a0', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", ordm: 'º', ordf: 'ª', deg: '°', ndash: '–', mdash: '—', bull: '•', hellip: '…', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', middot: '·', ccedil: 'ç', Ccedil: 'Ç', ntilde: 'ñ', Ntilde: 'Ñ', szlig: 'ß' };
+const ACCENTS = { acute: '́', grave: '̀', circ: '̂', tilde: '̃', uml: '̈' };
+function decodeEntities(s) {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1)); return Number.isFinite(n) ? String.fromCodePoint(n) : m; }
+    if (ENTITIES[e]) return ENTITIES[e];
+    const a = e.match(/^([a-z])(acute|grave|circ|tilde|uml)$/i);
+    return a ? (a[1] + ACCENTS[a[2]]).normalize('NFC') : m;
+  });
+}
+
+const LOW = 'a-zà-ÿº°0-9';
+const UP = 'A-ZÀ-Þ';
+/**
+ * O Me Eventos devolve a descrição sem as tags HTML, então as linhas vêm grudadas
+ * ("…buffet ou boloAr condicionado…"). Separa de novo: quebra onde uma minúscula encosta numa maiúscula,
+ * e transforma o que vem depois de "Itens inclusos neste orçamento" numa lista com marcadores.
+ */
+export function cleanDescription(raw) {
+  let s = decodeEntities(str(raw)).replace(/<br\s*\/?>|<\/(p|div|li)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/\r/g, '');
+  s = s.replace(/[ \t]*(itens inclusos neste or[cç]amento)[ \t:]*/gi, '\n\n$1:\n');
+  s = s.replace(new RegExp(`([${LOW})])(?=[${UP}(])`, 'g'), '$1\n');
+  s = s.replace(new RegExp(`([^\\s\\-–])\\u00a0+(?=[${UP}])`, 'g'), '$1\n');
+  s = s.replace(/ /g, ' ').replace(/[ \t]+/g, ' ');
+  const lines = s.split('\n').map((l) => l.trim());
+  const out = []; let list = false;
+  for (const l of lines) {
+    if (!l) { if (out.length && out[out.length - 1] !== '') out.push(''); continue; }
+    if (/^itens inclusos/i.test(l)) { list = true; out.push('Itens inclusos neste orçamento:'); continue; }
+    out.push(list && !/^[•\-–*]/.test(l) ? `• ${l}` : l);
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Lista de Produtos e Serviços do Me Eventos → modelos para o orçamento do CRM. */
+export function mapCatalog(products) {
+  return products
+    .map((p) => ({ id: str(p.id), name: str(p.nome).replace(/ /g, ' ').replace(/\s+/g, ' '), price: num(p.valor), details: cleanDescription(p.descricao), category: str(p.id_cat) }))
+    .filter((p) => p.name)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/**
+ * Um orçamento do Me Eventos pode ter várias propostas. A API devolve os itens de todas juntos:
+ * os da 1ª proposta vêm com idorcamento "0"; os das outras, com o nº do orçamento e a data em que foram feitas.
+ * Separa em propostas e marca como principal a que bate com o valor do orçamento (ou a 1ª).
+ */
+export function mapBudgetProposals(items, catalog, value) {
+  const groups = new Map();
+  for (const it of items) {
+    const key = str(it.idorcamento) === '0' || !str(it.idorcamento) ? '1' : `d${str(it.datacadastro).slice(0, 10)}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(it);
+  }
+  const list = [...groups.entries()]
+    .map(([key, its]) => ({ key, date: isoDate(its.map((i) => str(i.datacadastro)).sort()[0]), items: mapBudgetItems(its, catalog) }))
+    .sort((a, b) => (a.key === '1' ? -1 : b.key === '1' ? 1 : a.date.localeCompare(b.date)))
+    .map((p, i) => ({ ...p, label: `Proposta ${i + 1}`, total: num(p.items.reduce((s, x) => s + x.qty * x.price, 0)) }));
+  const target = num(value);
+  const main = list.find((p) => target && Math.abs(p.total - target) < 0.01) ?? list[0];
+  return list.map((p) => ({ ...p, main: p === main }));
+}
+
+/** Itens de um orçamento do Me Eventos (/orders?idorcamento=…) → serviços do orçamento do CRM, com a descrição do modelo. */
+export function mapBudgetItems(items, catalog) {
+  const byId = new Map(catalog.map((p) => [p.id, p]));
+  return [...items]
+    .sort((a, b) => num(a.ordem) - num(b.ordem))
+    .map((it) => {
+      const p = byId.get(str(it.idproduto));
+      const qty = num(it.quantidade) || 1;
+      const days = num(it.ndias) || 1;
+      const unit = num(it.valor) + num(it.valoradd);
+      const disc = str(it.tipocalculo) === '%' ? unit * num(it.desconto) / 100 : num(it.desconto) / qty;
+      return {
+        id: `me-i-${str(it.id)}`,
+        description: str(it.nome_produto) || p?.name || 'Serviço',
+        qty: qty * days,
+        price: Math.round((unit - disc) * 100) / 100,
+        details: cleanDescription(it.descricao) || p?.details || '',
+        meProductId: str(it.idproduto) || undefined,
+      };
+    });
+}

@@ -7,7 +7,7 @@
 //   MEEVENTOS_URL    endereço do sistema (padrão https://app6.meeventos.com.br/espacosunset)
 //   CRON_SECRET      qualquer texto longo; a Vercel usa para chamar a sincronização diária
 import { createClient } from '@supabase/supabase-js';
-import { API_PATH, planLeads, planSync } from './_meeventos.js';
+import { API_PATH, mapBudgetProposals, mapCatalog, planLeads, planSync } from './_meeventos.js';
 
 const clean = (v) => String(v || '').trim().replace(/^['"`]+|['"`]+$/g, '').trim();
 function normalizeUrl(raw) {
@@ -33,13 +33,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class MeError extends Error {}
 
 /** Busca todas as páginas de um endpoint, respeitando o limite de 50 pedidos por minuto. */
-async function fetchAll(base, token, endpoint, deadline) {
+async function fetchAll(base, token, endpoint, deadline, query = '') {
   const out = [];
   for (let page = 1; ; page++) {
     let res; let tries = 0;
     for (;;) {
       if (Date.now() > deadline) throw new MeError('A sincronização demorou demais e foi interrompida. Tente de novo em alguns minutos.');
-      res = await fetch(`${base}${API_PATH}/${endpoint}?limit=200&page=${page}&sort=asc`, { headers: { Authorization: token, Accept: 'application/json' } });
+      res = await fetch(`${base}${API_PATH}/${endpoint}?${query}limit=200&page=${page}&sort=asc`, { headers: { Authorization: token, Accept: 'application/json' } });
       if (res.status === 429 && tries++ < 3) { await sleep((Number(res.headers.get('Rate-Limit-Reset')) || 60) * 1000 + 500); continue; }
       if (res.status >= 500 && tries++ < 2) { await sleep(3000); continue; }
       break;
@@ -95,8 +95,10 @@ export async function runSync(admin, { base, token, trigger }) {
   const state = (await getSetting(admin, 'meeventos')) ?? {};
   try {
     const me = {};
-    for (const ep of ['events', 'financial', 'clients', 'budgets']) me[ep] = await fetchAll(base, token, ep, deadline);
+    for (const ep of ['events', 'financial', 'clients', 'budgets', 'products-services']) me[ep] = await fetchAll(base, token, ep, deadline);
     if (!me.events.length && !me.financial.length) throw new MeError('O Me Eventos devolveu tudo vazio. Nada foi alterado no CRM.');
+    // Modelos de orçamento (Produtos e Serviços), com a descrição do que está incluso.
+    if (me['products-services'].length) await setSetting(admin, 'meeventos_catalog', { at: started, items: mapCatalog(me['products-services']) });
 
     // 1) Cópia completa, como veio (para não perder nada se o plano for cancelado).
     let raw = 'ok';
@@ -137,7 +139,7 @@ export async function runSync(admin, { base, token, trigger }) {
     const result = {
       ok: true, at: new Date().toISOString(), trigger,
       fetched: Object.fromEntries(Object.entries(me).map(([k, v]) => [k, v.length])),
-      saved: { clients: plan.clients.length, contracts: plan.contracts.length, receivables: plan.receivables.length, removed: removes.length, planilha: plan.planilhaRemoves.length, leads },
+      saved: { clients: plan.clients.length, contracts: plan.contracts.length, receivables: plan.receivables.length, removed: removes.length, planilha: plan.planilhaRemoves.length, leads, catalog: me['products-services'].length },
       raw, leadsNote, leftovers: plan.leftovers, conflicts: plan.conflicts,
     };
     await setSetting(admin, 'meeventos', { ...state, enabled: state.enabled ?? true, last: result });
@@ -147,6 +149,23 @@ export async function runSync(admin, { base, token, trigger }) {
     await setSetting(admin, 'meeventos', { ...state, enabled: state.enabled ?? true, last: result });
     return result;
   }
+}
+
+/** Atualiza os modelos (Produtos e Serviços) e, se pedido, devolve os itens de um orçamento do Me Eventos. */
+export async function readTemplates(admin, { base, token, action, budget, value }) {
+  const deadline = Date.now() + 60_000;
+  let saved = await getSetting(admin, 'meeventos_catalog');
+  // Os modelos mudam pouco: busca de novo só quando pedido, ou se a cópia tem mais de 1 hora.
+  if (action === 'catalog' || !saved?.items?.length || Date.now() - Date.parse(saved.at) > 3600_000) {
+    const items = mapCatalog(await fetchAll(base, token, 'products-services', deadline));
+    if (items.length) { saved = { at: new Date().toISOString(), items }; await setSetting(admin, 'meeventos_catalog', saved); }
+  }
+  const catalog = saved?.items ?? [];
+  if (action !== 'budget-items') return { catalog: saved };
+  const id = String(budget ?? '').replace(/\D/g, '');
+  if (!id) throw new MeError('Orçamento do Me Eventos não informado.');
+  const proposals = mapBudgetProposals(await fetchAll(base, token, 'orders', deadline, `idorcamento=${id}&field_sort=ordem&`), catalog, value);
+  return { catalog: saved, proposals };
 }
 
 export default async function handler(req, res) {
@@ -173,7 +192,20 @@ export default async function handler(req, res) {
   const { data: caller } = await admin.auth.getUser(auth);
   if (!caller?.user) return res.status(401).json({ error: 'Sessão expirada. Saia e entre de novo.' });
   const { data: me } = await admin.from('profiles').select('role, active, name').eq('id', caller.user.id).single();
-  if (!me || me.role !== 'Diretoria' || !me.active) return res.status(403).json({ error: 'Apenas a Diretoria pode sincronizar o Me Eventos.' });
+  if (!me || !me.active) return res.status(403).json({ error: 'Usuário sem acesso.' });
+
+  // Modelos e itens de orçamento: qualquer usuário ativo pode buscar (só leitura no Me Eventos).
+  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body ?? {};
+  if (body.action === 'catalog' || body.action === 'budget-items') {
+    if (!token) return res.status(400).json({ error: 'Falta cadastrar o token do Me Eventos na Vercel (MEEVENTOS_TOKEN).' });
+    try {
+      return res.status(200).json(await readTemplates(admin, { base, token, action: body.action, budget: body.budget, value: body.value }));
+    } catch (e) {
+      return res.status(e instanceof MeError ? 400 : 500).json({ error: e instanceof MeError ? e.message : `Erro ao buscar no Me Eventos: ${e.message}` });
+    }
+  }
+
+  if (me.role !== 'Diretoria') return res.status(403).json({ error: 'Apenas a Diretoria pode sincronizar o Me Eventos.' });
   if (!token) return res.status(400).json({ error: 'Falta cadastrar o token: na Vercel, Settings → Environment Variables → MEEVENTOS_TOKEN, depois Redeploy.' });
   if (!base) return res.status(400).json({ error: 'MEEVENTOS_URL inválida na Vercel.' });
   return res.status(200).json(await runSync(admin, { base, token, trigger: `manual (${me.name})` }));

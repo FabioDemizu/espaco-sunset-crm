@@ -58,7 +58,7 @@ export default function MeEventosCard() {
             <p className="mt-1">
               Lidos no Me Eventos: {last.fetched.events} eventos, {last.fetched.financial} parcelas, {last.fetched.clients} clientes e {last.fetched.budgets} orçamentos.
               {' '}Gravados agora: {last.saved.contracts} contratos, {last.saved.clients} clientes, {last.saved.receivables} parcelas
-              {last.saved.leads ? `, ${last.saved.leads} orçamentos no funil` : ''}{last.saved.removed ? `, ${last.saved.removed} parcelas apagadas no Me Eventos` : ''}{last.saved.planilha ? `, ${last.saved.planilha} receitas da planilha trocadas pelas do Me Eventos` : ''}.
+              {last.saved.leads ? `, ${last.saved.leads} orçamentos no funil` : ''}{last.saved.catalog ? `, ${last.saved.catalog} modelos de orçamento` : ''}{last.saved.removed ? `, ${last.saved.removed} parcelas apagadas no Me Eventos` : ''}{last.saved.planilha ? `, ${last.saved.planilha} receitas da planilha trocadas pelas do Me Eventos` : ''}.
               {!last.saved.contracts && !last.saved.clients && !last.saved.receivables && !last.saved.leads && ' Nada mudou desde a última vez.'}
             </p>
           )}
