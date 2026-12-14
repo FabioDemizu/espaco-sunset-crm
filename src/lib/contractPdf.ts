@@ -5,7 +5,7 @@ import { brl, dateBR, whatsappLink } from './format';
 import { contractFields, fillTemplate, isTemplate } from './contractTemplate';
 import { extenso } from './extenso';
 
-async function loadImage(url: string): Promise<string | null> {
+export async function loadImage(url: string): Promise<string | null> {
   try {
     const res = await fetch(url);
     if (!res.ok) return null;

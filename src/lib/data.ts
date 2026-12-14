@@ -59,6 +59,7 @@ class LocalData implements DataBackend {
 
 function friendly(error: { code?: string; message: string }) {
   if (error.code === '42501' || /row-level security/i.test(error.message)) return 'Seu perfil não tem permissão para esta alteração.';
+  if (/quotes/.test(error.message)) return 'Falta criar a tabela de orçamentos: rode o arquivo supabase/008_orcamentos.sql no SQL Editor do Supabase.';
   if (/checklists/.test(error.message)) return 'Falta criar a tabela do checklist: rode o arquivo supabase/007_checklist.sql no SQL Editor do Supabase.';
   if (/stock/.test(error.message)) return 'Falta criar a tabela do estoque: rode o arquivo supabase/006_estoque.sql no SQL Editor do Supabase.';
   if (/leads/.test(error.message)) return 'Falta criar a tabela do funil de vendas: rode o arquivo supabase/005_funil.sql no SQL Editor do Supabase.';
@@ -82,7 +83,7 @@ class SupabaseData implements DataBackend {
         if (error.code === '42501') return [];
         // Compromissos: tabela nova; enquanto o 003_compromissos.sql não for rodado, o resto funciona normalmente.
         // Funil de vendas: idem, até rodar o 005_funil.sql.
-        if ((table === 'appointments' || table === 'leads' || table === 'stock' || table === 'checklists') && /PGRST205|42P01/.test(error.code ?? '')) return [];
+        if ((table === 'appointments' || table === 'leads' || table === 'stock' || table === 'checklists' || table === 'quotes') && /PGRST205|42P01/.test(error.code ?? '')) return [];
         throw new Error(friendly(error));
       }
       rows.push(...(data ?? []));

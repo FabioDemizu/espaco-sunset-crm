@@ -1,8 +1,8 @@
 import { useMemo, useState, type DragEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { CalendarPlus, FileSignature, List, MessageCircle, Plus, SquareKanban, Trash2 } from 'lucide-react';
-import { newId, useStore } from '../lib/store';
+import { Calculator, CalendarPlus, FileSignature, List, MessageCircle, Plus, SquareKanban, Trash2 } from 'lucide-react';
+import { contractTotal, newId, useStore } from '../lib/store';
 import { useAuth } from '../lib/auth';
 import { brl, dateBR, plusDaysISO, todayISO, whatsappLink } from '../lib/format';
 import { EVENT_TYPES, LEAD_SOURCES, LEAD_STAGES, LOST_REASONS, type Client, type Lead, type LeadStage } from '../lib/types';
@@ -31,8 +31,19 @@ function followTone(l: Lead, today: string) {
 const byFollow = (a: Lead, b: Lead) => (a.nextContact ?? '9999').localeCompare(b.nextContact ?? '9999') || (a.eventDate ?? '9999').localeCompare(b.eventDate ?? '9999');
 
 export default function Funil() {
-  const { leads, save } = useStore();
+  const { leads: all, save, saveMany } = useStore();
   const { user } = useAuth();
+  // Excluídos ficam guardados (a sincronização do Me Eventos não traz de volta), mas não aparecem.
+  const leads = useMemo(() => all.filter((l) => !l.deleted), [all]);
+  const [undo, setUndo] = useState<Lead[] | null>(null);
+  /** Exclui (um ou vários) e oferece "Desfazer" por alguns segundos. */
+  const trash = async (list: Lead[]) => {
+    if (!list.length) return;
+    const at = todayISO();
+    await saveMany('leads', list.map((l) => ({ ...l, deleted: true, deletedAt: at, deletedBy: user?.name })));
+    setEdit(null); setUndo(list);
+    setTimeout(() => setUndo((u) => (u === list ? null : u)), 10000);
+  };
   const today = todayISO();
   const [q, setQ] = useState('');
   const [seller, setSeller] = useState('');
@@ -131,7 +142,7 @@ export default function Funil() {
                 </header>
                 <div className="flex min-h-24 flex-col gap-2 px-2 pb-2">
                   {shown.slice(0, max).map((l) => (
-                    <LeadCard key={l.id} l={l} today={today} onOpen={() => setEdit(l)} onDrag={() => setDrag(l.id)} onMove={(s) => move(l, s)} />
+                    <LeadCard key={l.id} l={l} today={today} onOpen={() => setEdit(l)} onDrag={() => setDrag(l.id)} onMove={(s) => move(l, s)} onDelete={() => trash([l])} />
                   ))}
                   {shown.length > max && <button className="btn-ghost h-8 text-xs" onClick={() => setLimit((m) => ({ ...m, [stage]: max + PAGE }))}>Mostrar mais {Math.min(PAGE, shown.length - max)}</button>}
                   {!shown.length && <p className="px-1 py-4 text-center text-xs text-muted">{all.length ? 'Encerrados antigos escondidos' : 'Arraste um card para cá'}</p>}
@@ -142,9 +153,16 @@ export default function Funil() {
         </div>
       )}
 
-      {leads.length > 0 && view === 'lista' && <LeadTable leads={filtered.filter(visible).sort(byFollow)} today={today} onOpen={setEdit} />}
+      {leads.length > 0 && view === 'lista' && <LeadTable leads={filtered.filter(visible).sort(byFollow)} today={today} onOpen={setEdit} onDelete={trash} />}
 
-      {edit && <LeadModal key={edit.id} lead={edit} onClose={() => setEdit(null)} />}
+      {edit && <LeadModal key={edit.id} lead={edit} onClose={() => setEdit(null)} onDelete={(l) => trash([l])} />}
+
+      {undo && (
+        <div className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-fg px-4 py-3 text-sm text-bg shadow-lg" role="status">
+          <span>{undo.length === 1 ? `"${undo[0].name}" excluído do funil.` : `${undo.length} interessados excluídos do funil.`}</span>
+          <button className="font-semibold text-accent" onClick={async () => { const u = undo; setUndo(null); await saveMany('leads', u); }}>Desfazer</button>
+        </div>
+      )}
     </>
   );
 }
@@ -155,12 +173,14 @@ function withStage(l: Lead, stage: LeadStage, by?: string, extra?: string): Lead
   return { ...l, stage, stageAt: todayISO(), lostReason: stage === 'Perdido' ? l.lostReason : undefined, history: [note, ...(l.history ?? [])] };
 }
 
-function LeadCard({ l, today, onOpen, onDrag, onMove }: { l: Lead; today: string; onOpen: () => void; onDrag: () => void; onMove: (s: LeadStage) => void }) {
+function LeadCard({ l, today, onOpen, onDrag, onMove, onDelete }: { l: Lead; today: string; onOpen: () => void; onDrag: () => void; onMove: (s: LeadStage) => void; onDelete: () => void }) {
   const tone = followTone(l, today);
   return (
     <article draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', l.id); onDrag(); }}
-      className="cursor-pointer rounded-md border border-line bg-card p-2.5 text-sm shadow-sm hover:border-primary" onClick={onOpen}>
-      <p className="truncate font-semibold">{l.name || 'Sem nome'}</p>
+      className="group relative cursor-pointer rounded-md border border-line bg-card p-2.5 text-sm shadow-sm hover:border-primary" onClick={onOpen}>
+      <button className="absolute right-1 top-1 hidden rounded p-1 text-muted hover:bg-danger/10 hover:text-danger group-hover:block" title="Excluir do funil" aria-label={`Excluir ${l.name}`}
+        onClick={(e) => { e.stopPropagation(); if (confirm(`Excluir "${l.name}" do funil?`)) onDelete(); }}><Trash2 className="h-3.5 w-3.5" /></button>
+      <p className="truncate pr-5 font-semibold">{l.name || 'Sem nome'}</p>
       <p className="truncate text-xs text-muted">{l.eventType}{l.eventDate ? ` · ${dateBR(l.eventDate)}` : ''}{l.guests ? ` · ${l.guests} conv.` : ''}</p>
       <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
         <span className="font-semibold">{l.value ? brl(l.value).replace(',00', '') : ''}</span>
@@ -176,16 +196,30 @@ function LeadCard({ l, today, onOpen, onDrag, onMove }: { l: Lead; today: string
   );
 }
 
-function LeadTable({ leads, today, onOpen }: { leads: Lead[]; today: string; onOpen: (l: Lead) => void }) {
+function LeadTable({ leads, today, onOpen, onDelete }: { leads: Lead[]; today: string; onOpen: (l: Lead) => void; onDelete: (l: Lead[]) => void }) {
   const [max, setMax] = useState(100);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [ask, setAsk] = useState(false);
   if (!leads.length) return <Empty>Nada encontrado com esses filtros.</Empty>;
+  const page = leads.slice(0, max);
+  const chosen = leads.filter((l) => sel.has(l.id));
+  const allOn = page.length > 0 && page.every((l) => sel.has(l.id));
+  const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
     <div className="card overflow-x-auto">
+      {chosen.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-line bg-soft px-4 py-2 text-sm">
+          <span><b>{chosen.length}</b> selecionado(s)</span>
+          <button className="btn-ghost h-8 px-2 text-xs text-danger" onClick={() => setAsk(true)}><Trash2 className="h-3.5 w-3.5" /> Excluir selecionados</button>
+          <button className="btn-ghost h-8 px-2 text-xs" onClick={() => setSel(new Set())}>Limpar seleção</button>
+        </div>
+      )}
       <table className="w-full text-sm">
-        <thead><tr><th className="th">Nome</th><th className="th">Etapa</th><th className="th">Evento</th><th className="th text-right">Valor</th><th className="th">Retorno</th><th className="th">Vendedor</th><th className="th"></th></tr></thead>
+        <thead><tr><th className="th w-8"><input type="checkbox" checked={allOn} aria-label="Selecionar todos" onChange={() => setSel(allOn ? new Set() : new Set(page.map((l) => l.id)))} /></th><th className="th">Nome</th><th className="th">Etapa</th><th className="th">Evento</th><th className="th text-right">Valor</th><th className="th">Retorno</th><th className="th">Vendedor</th><th className="th"></th></tr></thead>
         <tbody className="divide-y divide-line">
           {leads.slice(0, max).map((l) => (
-            <tr key={l.id} className="cursor-pointer hover:bg-soft" onClick={() => onOpen(l)}>
+            <tr key={l.id} className={clsx('cursor-pointer hover:bg-soft', sel.has(l.id) && 'bg-soft')} onClick={() => onOpen(l)}>
+              <td className="td" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={sel.has(l.id)} onChange={() => toggle(l.id)} aria-label={`Selecionar ${l.name}`} /></td>
               <td className="td"><p className="font-semibold">{l.name}</p><p className="text-xs text-muted">{l.phone}</p></td>
               <td className="td whitespace-nowrap">{l.stage}{l.stage === 'Perdido' && l.lostReason ? <span className="block text-xs text-muted">{l.lostReason}</span> : null}</td>
               <td className="td whitespace-nowrap">{l.eventType}<span className="block text-xs text-muted">{l.eventDate ? dateBR(l.eventDate) : 'sem data'}{l.guests ? ` · ${l.guests} conv.` : ''}</span></td>
@@ -200,12 +234,16 @@ function LeadTable({ leads, today, onOpen }: { leads: Lead[]; today: string; onO
         </tbody>
       </table>
       {leads.length > max && <button className="btn-ghost m-2 h-8 text-xs" onClick={() => setMax(max + 100)}>Mostrar mais ({leads.length - max} restantes)</button>}
+      <Confirm open={ask} title="Excluir do funil" confirmLabel="Excluir" onCancel={() => setAsk(false)}
+        message={<>Excluir <b>{chosen.length}</b> interessado(s) do funil? Logo depois aparece a opção <b>Desfazer</b>.</>}
+        onConfirm={() => { setAsk(false); onDelete(chosen); setSel(new Set()); }} />
     </div>
   );
 }
 
-function LeadModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
-  const { leads, clients, save, remove, role } = useStore();
+function LeadModal({ lead, onClose, onDelete }: { lead: Lead; onClose: () => void; onDelete: (l: Lead) => void }) {
+  const { leads, clients, quotes, save } = useStore();
+  const myQuotes = quotes.filter((x) => x.leadId === lead.id).sort((a, b) => b.number - a.number);
   const { user } = useAuth();
   const navigate = useNavigate();
   const original = leads.find((x) => x.id === lead.id);
@@ -301,6 +339,7 @@ function LeadModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
             <button className="btn-outline" onClick={() => setVisit(visit ? null : { date: l.nextContact && l.nextContact >= todayISO() ? l.nextContact : plusDaysISO(1), start: '15:00' })}><CalendarPlus className="h-4 w-4" /> Agendar visita</button>
             {l.contractId ? <button className="btn-outline" onClick={() => navigate(`/contratos/${l.contractId}`)}><FileSignature className="h-4 w-4" /> Ver contrato</button>
               : <button className="btn-outline" onClick={toContract}><FileSignature className="h-4 w-4" /> Gerar contrato</button>}
+            <button className="btn-outline" onClick={() => { if (!validate()) return; save('leads', build()); navigate(`/orcamentos/novo?lead=${l.id}`); }}><Calculator className="h-4 w-4" /> Fazer orçamento</button>
           </div>
           {visit && (
             <div className="flex flex-wrap items-end gap-2 rounded-lg bg-soft p-3">
@@ -308,6 +347,20 @@ function LeadModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
               <Field label="Horário"><Input type="time" value={visit.start} onChange={(e) => setVisit({ ...visit, start: e.target.value })} /></Field>
               <button className="btn-primary" disabled={!visit.date} onClick={scheduleVisit}>Agendar</button>
               <p className="w-full text-xs text-muted">Entra na Agenda e o interessado vai para "Visita agendada".</p>
+            </div>
+          )}
+
+          {myQuotes.length > 0 && (
+            <div>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Orçamentos</p>
+              <ul className="divide-y divide-line rounded-md border border-line text-sm">
+                {myQuotes.map((x) => (
+                  <li key={x.id}><button className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-soft" onClick={() => navigate(`/orcamentos/${x.id}`)}>
+                    <span>Nº {x.number} · {x.status}{x.validUntil && x.validUntil < todayISO() && (x.status === 'Enviado' || x.status === 'Rascunho') ? ' (vencido)' : ''}</span>
+                    <span className="font-semibold">{brl(contractTotal(x))}</span>
+                  </button></li>
+                ))}
+              </ul>
             </div>
           )}
 
@@ -331,14 +384,14 @@ function LeadModal({ lead, onClose }: { lead: Lead; onClose: () => void }) {
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-        {original && role === 'Diretoria' && <button className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 className="h-4 w-4" /> Apagar</button>}
+        {original && <button className="btn-ghost text-danger" onClick={() => setDel(true)}><Trash2 className="h-4 w-4" /> Excluir do funil</button>}
         <div className="ml-auto flex gap-2">
           <button className="btn-outline" onClick={onClose}>Cancelar</button>
           <button className="btn-primary" onClick={submit}>Salvar</button>
         </div>
       </div>
-      <Confirm open={del} title="Apagar interessado" message={<>Apagar <b>{l.name}</b> do funil? O histórico também será apagado.</>}
-        onCancel={() => setDel(false)} onConfirm={() => { remove('leads', l.id); onClose(); }} />
+      <Confirm open={del} title="Excluir do funil" confirmLabel="Excluir" message={<>Excluir <b>{l.name}</b> do funil? Logo depois aparece a opção <b>Desfazer</b>.</>}
+        onCancel={() => setDel(false)} onConfirm={() => { setDel(false); onDelete(original ?? l); }} />
     </Modal>
   );
 }

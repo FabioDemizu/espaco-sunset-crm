@@ -79,6 +79,8 @@ export const DEFAULT_COMPANY: Company = {
   clauses: DEFAULT_CLAUSES,
   contractTemplate: DEFAULT_TEMPLATE,
   checklistTemplate: DEFAULT_CHECKLIST,
+  quoteTerms: 'Reserva da data com sinal de 30% na assinatura do contrato. Saldo parcelado em até 10 vezes, com a última parcela até 30 dias antes do evento. Pagamento por PIX, transferência ou boleto.',
+  quoteValidity: '15',
 };
 
 /** Razão social provisória das primeiras versões (troca pela verdadeira). */
@@ -143,6 +145,11 @@ export function demoData(): Data {
       { id: 'a3', title: 'Revisar extintores', kind: 'Lembrete', date: d(0), start: '', end: '' },
     ],
     checklists: [],
+    quotes: [
+      { id: 'q1', number: 1, status: 'Enviado', leadId: 'l4', name: 'Marcos & Paula', phone: '(19) 99777-8899', eventType: 'Casamento', eventDate: d(300), startTime: '17:00', durationHours: 6, guests: 180,
+        items: [{ id: 'qi1', description: 'Locação do espaço (6 horas)', qty: 1, price: 18000, details: 'Salão, área externa, mesas e cadeiras, estacionamento e equipe de apoio.' }, { id: 'qi2', description: 'Hora adicional', qty: 1, price: 1500, details: '' }, { id: 'qi3', description: 'Gerador', qty: 1, price: 1500, details: '' }],
+        discount: 0, terms: 'Reserva da data com sinal de 30% na assinatura do contrato. Saldo parcelado em até 10 vezes, com a última parcela até 30 dias antes do evento.', validUntil: d(10), seller: 'Comercial Sunset', createdAt: d(-5), sentAt: d(-5) },
+    ],
     stock: DEFAULT_STOCK.map((it, i) => ({
       ...it, id: `st${i}`, createdAt: d(-30), price: [32, 45, 18, 12, 3.5, 25, 14][i], min: [2, 2, 2, 2, 5, 2, 2][i],
       moves: [

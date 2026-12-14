@@ -153,3 +153,19 @@ O botão **Checklist** no contrato abre direto o checklist do evento.
 
 A Diretoria muda o modelo em **Editar modelo** (uma tarefa por linha; `# Fase` abre uma fase).
 Rode uma vez no Supabase o arquivo `supabase/007_checklist.sql`.
+
+## Orçamentos
+
+Tela **Orçamentos** (Comercial): monta a proposta (para quem, evento, serviços e valores, desconto, condições de
+pagamento e validade), gera o **PDF** com a marca e **envia pelo WhatsApp**. Avisa se a data já tem contrato.
+Os serviços já usados aparecem como sugestão ao digitar. Condições e validade padrão ficam em **Configurações**.
+
+- Ligado ao **Funil de vendas**: o botão **Fazer orçamento** no interessado abre a proposta preenchida; ao enviar,
+  o interessado vai para "Proposta enviada" com o valor. Orçamento feito sem interessado cria um no funil.
+- **Aprovado: gerar contrato** cadastra o cliente (se precisar) e cria o contrato com os mesmos serviços e valores;
+  quando o contrato é assinado, o interessado vai para **Fechado**.
+- Rode uma vez no Supabase o arquivo `supabase/008_orcamentos.sql` (ou o `004-008_tudo.sql`, que tem todos).
+
+**Excluir no funil:** qualquer pessoa da equipe exclui um interessado pela ficha (**Excluir do funil**), pela lixeira
+que aparece ao passar o mouse no card, ou vários de uma vez na visão **Lista** (marque e clique em **Excluir
+selecionados**). Logo depois aparece **Desfazer**. Os excluídos não voltam com a sincronização do Me Eventos.

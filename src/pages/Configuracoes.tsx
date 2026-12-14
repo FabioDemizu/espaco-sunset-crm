@@ -42,6 +42,9 @@ export default function Configuracoes() {
             <Field label="RG"><Input value={c.repRg} onChange={(e) => set('repRg', e.target.value)} /></Field>
             <Field label="CPF"><Input value={c.repCpf} onChange={(e) => set('repCpf', e.target.value)} /></Field>
             <Field label="Dados de pagamento (saem no contrato, abaixo das parcelas)"><TextArea rows={3} value={c.paymentInfo} onChange={(e) => set('paymentInfo', e.target.value)} /></Field>
+            <p className="pt-2 text-xs font-semibold uppercase tracking-wide text-muted">Orçamentos</p>
+            <Field label="Condições de pagamento padrão"><TextArea rows={3} value={c.quoteTerms} onChange={(e) => set('quoteTerms', e.target.value)} /></Field>
+            <Field label="Validade do orçamento (dias)"><Input inputMode="numeric" value={c.quoteValidity} onChange={(e) => set('quoteValidity', e.target.value.replace(/\D/g, ''))} /></Field>
           </div>
         </Card>
         <Card title="Modelo do contrato" className="xl:col-span-2"

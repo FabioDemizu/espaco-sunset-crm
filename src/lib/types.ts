@@ -177,6 +177,10 @@ export interface Lead {
   meId?: string;
   meStage?: LeadStage;
   meSnap?: string;
+  /** Excluído do funil (fica guardado para a sincronização do Me Eventos não trazer de volta). */
+  deleted?: boolean;
+  deletedAt?: string;
+  deletedBy?: string;
 }
 
 export const STOCK_UNITS = ['unidade', 'pacote', 'fardo', 'rolo', 'frasco', 'litro', 'galão', 'caixa', 'kg'] as const;
@@ -230,6 +234,37 @@ export interface Checklist {
   createdAt: string;
 }
 
+export const QUOTE_STATUS = ['Rascunho', 'Enviado', 'Aprovado', 'Recusado'] as const;
+export type QuoteStatus = (typeof QUOTE_STATUS)[number];
+
+/** Orçamento (proposta) para um interessado ou cliente. */
+export interface Quote {
+  id: string;
+  number: number;
+  status: QuoteStatus;
+  leadId?: string;
+  clientId?: string;
+  /** Para quem é (nome, WhatsApp, e-mail): pode ainda não ser cliente cadastrado. */
+  name: string;
+  phone: string;
+  email?: string;
+  eventType: string;
+  eventDate?: string;
+  startTime?: string;
+  durationHours?: number;
+  guests?: number;
+  items: ContractItem[];
+  discount: number;
+  /** Condições de pagamento (saem na proposta). */
+  terms: string;
+  validUntil: string;
+  notes?: string;
+  seller?: string;
+  contractId?: string;
+  createdAt: string;
+  sentAt?: string;
+}
+
 export interface Company {
   name: string;
   legalName: string;
@@ -251,6 +286,10 @@ export interface Company {
   contractTemplate: string;
   /** Modelo do checklist de evento: "# Fase" e uma tarefa por linha. */
   checklistTemplate: string;
+  /** Condições de pagamento que já vêm preenchidas no orçamento. */
+  quoteTerms: string;
+  /** Validade do orçamento, em dias (texto, ex.: "15"). */
+  quoteValidity: string;
 }
 
 export interface Data {
@@ -263,11 +302,12 @@ export interface Data {
   leads: Lead[];
   stock: StockItem[];
   checklists: Checklist[];
+  quotes: Quote[];
   company: Company;
 }
 
-export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables' | 'appointments' | 'leads' | 'stock' | 'checklists';
-export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments', 'leads', 'stock', 'checklists'];
+export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables' | 'appointments' | 'leads' | 'stock' | 'checklists' | 'quotes';
+export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments', 'leads', 'stock', 'checklists', 'quotes'];
 
 export type DueStatus = 'Pago' | 'Vencido' | 'Vence hoje' | 'A vencer';
 
