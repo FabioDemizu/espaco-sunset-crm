@@ -265,6 +265,29 @@ export interface Quote {
   sentAt?: string;
 }
 
+export const SERVICE_KINDS = ['Serviço', 'Produto'] as const;
+/** Serviço ou produto que entra nos orçamentos (modelo com valor e o que está incluso). */
+export interface Service {
+  id: string;
+  name: string;
+  kind: (typeof SERVICE_KINDS)[number];
+  price: number;
+  /** O que está incluso (sai na proposta). */
+  details: string;
+  /** Tipo de evento a que se aplica (vazio = qualquer). */
+  eventType?: string;
+  /** Aparece na lista de modelos do orçamento. */
+  active: boolean;
+  /** Produto/serviço do Me Eventos de onde veio. */
+  meId?: string;
+  /** Excluído na tela (fica guardado para o Me Eventos não trazer de novo). */
+  deleted?: boolean;
+  notes?: string;
+  createdAt: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 export interface Company {
   name: string;
   legalName: string;
@@ -303,11 +326,12 @@ export interface Data {
   stock: StockItem[];
   checklists: Checklist[];
   quotes: Quote[];
+  services: Service[];
   company: Company;
 }
 
-export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables' | 'appointments' | 'leads' | 'stock' | 'checklists' | 'quotes';
-export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments', 'leads', 'stock', 'checklists', 'quotes'];
+export type Table = 'clients' | 'suppliers' | 'contracts' | 'receivables' | 'payables' | 'appointments' | 'leads' | 'stock' | 'checklists' | 'quotes' | 'services';
+export const TABLES: Table[] = ['clients', 'suppliers', 'contracts', 'receivables', 'payables', 'appointments', 'leads', 'stock', 'checklists', 'quotes', 'services'];
 
 export type DueStatus = 'Pago' | 'Vencido' | 'Vence hoje' | 'A vencer';
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
 import {
-  Calculator, CalendarDays, CalendarCheck, ListChecks, CalendarClock, FileSignature, KeyRound, LayoutDashboard, LogOut, Menu, Package, Settings, SquareKanban, Store, Truck, UserCog, Users, Wallet, X,
+  Calculator, CalendarDays, CalendarCheck, ListChecks, CalendarClock, FileSignature, KeyRound, LayoutDashboard, LogOut, Menu, Package, Settings, SquareKanban, Tags, Store, Truck, UserCog, Users, Wallet, X,
 } from 'lucide-react';
 import { useStore } from '../lib/store';
 import { useAuth } from '../lib/auth';
@@ -18,6 +18,7 @@ export const NAV: NavItem[] = [
   { to: '/', label: 'Painel', icon: LayoutDashboard, title: 'Painel' },
   { to: '/funil', label: 'Funil de vendas', icon: SquareKanban, title: 'Funil de vendas', section: 'Comercial' },
   { to: '/orcamentos', label: 'Orçamentos', icon: Calculator, title: 'Orçamentos', section: 'Comercial' },
+  { to: '/servicos', label: 'Serviços', icon: Tags, title: 'Serviços', section: 'Comercial' },
   { to: '/agenda', label: 'Agenda', icon: CalendarDays, title: 'Agenda', section: 'Comercial' },
   { to: '/contratos', label: 'Contratos', icon: FileSignature, title: 'Contratos', section: 'Comercial' },
   { to: '/clientes', label: 'Clientes', icon: Users, title: 'Clientes', section: 'Comercial' },

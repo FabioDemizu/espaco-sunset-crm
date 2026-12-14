@@ -5,7 +5,7 @@ import { DEFAULT_COMPANY } from './seed';
 import { todayISO } from './format';
 import type { Client, Company, Contract, Data, DueStatus, Role, Supplier, Table } from './types';
 
-const EMPTY: Data = { clients: [], suppliers: [], contracts: [], receivables: [], payables: [], appointments: [], leads: [], stock: [], checklists: [], quotes: [], company: DEFAULT_COMPANY };
+const EMPTY: Data = { clients: [], suppliers: [], contracts: [], receivables: [], payables: [], appointments: [], leads: [], stock: [], checklists: [], quotes: [], services: [], company: DEFAULT_COMPANY };
 
 type Row<T extends Table> = Data[T][number];
 

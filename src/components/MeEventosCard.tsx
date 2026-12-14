@@ -58,11 +58,12 @@ export default function MeEventosCard() {
             <p className="mt-1">
               Lidos no Me Eventos: {last.fetched.events} eventos, {last.fetched.financial} parcelas, {last.fetched.clients} clientes e {last.fetched.budgets} orçamentos.
               {' '}Gravados agora: {last.saved.contracts} contratos, {last.saved.clients} clientes, {last.saved.receivables} parcelas
-              {last.saved.leads ? `, ${last.saved.leads} orçamentos no funil` : ''}{last.saved.catalog ? `, ${last.saved.catalog} modelos de orçamento` : ''}{last.saved.removed ? `, ${last.saved.removed} parcelas apagadas no Me Eventos` : ''}{last.saved.planilha ? `, ${last.saved.planilha} receitas da planilha trocadas pelas do Me Eventos` : ''}.
+              {last.saved.leads ? `, ${last.saved.leads} orçamentos no funil` : ''}{last.saved.services ? `, ${last.saved.services} serviços novos` : ''}{last.saved.removed ? `, ${last.saved.removed} parcelas apagadas no Me Eventos` : ''}{last.saved.planilha ? `, ${last.saved.planilha} receitas da planilha trocadas pelas do Me Eventos` : ''}.
               {!last.saved.contracts && !last.saved.clients && !last.saved.receivables && !last.saved.leads && ' Nada mudou desde a última vez.'}
             </p>
           )}
           {last.leadsNote && <p className="mt-1 text-warn">Funil: {last.leadsNote}</p>}
+          {last.servicesNote && <p className="mt-1 text-warn">Serviços: {last.servicesNote}</p>}
           {last.raw && last.raw !== 'ok' && <p className="mt-1 text-warn">Cópia completa: {last.raw}</p>}
           {(last.conflicts?.length ?? 0) > 0 && <ul className="mt-2 list-disc pl-5 text-xs">{last.conflicts!.map((c) => <li key={c}>{c}</li>)}</ul>}
           {(last.leftovers?.length ?? 0) > 0 && (

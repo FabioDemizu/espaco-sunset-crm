@@ -9,9 +9,10 @@ export interface MeSyncResult {
   trigger: string;
   error?: string;
   fetched?: Record<'events' | 'financial' | 'clients' | 'budgets', number>;
-  saved?: { clients: number; contracts: number; receivables: number; removed: number; planilha: number; leads?: number; catalog?: number };
+  saved?: { clients: number; contracts: number; receivables: number; removed: number; planilha: number; leads?: number; catalog?: number; services?: number };
   raw?: string;
   leadsNote?: string;
+  servicesNote?: string;
   leftovers?: { id: string; date: string; amount: number; name: string }[];
   conflicts?: string[];
 }

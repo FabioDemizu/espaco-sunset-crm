@@ -165,10 +165,22 @@ Os serviços já usados aparecem como sugestão ao digitar. Condições e valida
 - **Aprovado: gerar contrato** cadastra o cliente (se precisar) e cria o contrato com os mesmos serviços e valores;
   quando o contrato é assinado, o interessado vai para **Fechado**.
 - Rode uma vez no Supabase o arquivo `supabase/008_orcamentos.sql` (ou o `004-008_tudo.sql`, que tem todos).
-- **Modelos do Me Eventos:** os Produtos e Serviços cadastrados no Me Eventos (nome, valor e o texto "Itens inclusos
-  neste orçamento") vêm a cada sincronização. No orçamento, o botão **Modelos do Me Eventos** lista todos, com os
-  que combinam com o tipo, o ano e o dia da semana do evento primeiro; **Usar** coloca o serviço com a descrição,
-  que sai no PDF. O nome do modelo também aparece como sugestão ao digitar.
+- **Escolher dos serviços:** lista os serviços ativos da tela **Serviços**, com os que combinam com o tipo, o ano e o
+  dia da semana do evento primeiro; **Usar** coloca o serviço com a descrição, que sai no PDF. O nome também aparece
+  como sugestão ao digitar.
+
+## Serviços
+
+Tela **Serviços** (Comercial): os modelos de serviços e produtos que entram nos orçamentos (nome, valor, para qual
+evento e o que está incluso). Rode uma vez no Supabase o arquivo `supabase/009_servicos.sql`.
+
+- Os Produtos e Serviços do Me Eventos entram sozinhos (na sincronização, ou em **Trazer do Me Eventos**). Só os
+  novos são acrescentados: o que foi editado ou excluído no CRM não é mexido nem volta.
+- **Novo serviço** para ocasiões especiais (ex.: pacote de Dia dos Namorados); **Duplicar** cria uma cópia já com o
+  ano seguinte no nome; **Excluir** tira da lista e dos orçamentos (os orçamentos já feitos não mudam).
+- **Para os próximos anos:** marque vários (dá para filtrar por ano) e clique em **Duplicar para outro ano**: escolha
+  o ano, o reajuste em % e o arredondamento, e veja os valores novos antes de criar. Os que já existem são pulados.
+- **Desativar** esconde do orçamento sem apagar (por exemplo, a tabela do ano que já passou).
 
 **Excluir no funil:** qualquer pessoa da equipe exclui um interessado pela ficha (**Excluir do funil**), pela lixeira
 que aparece ao passar o mouse no card, ou vários de uma vez na visão **Lista** (marque e clique em **Excluir

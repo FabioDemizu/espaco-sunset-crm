@@ -145,6 +145,15 @@ export function demoData(): Data {
       { id: 'a3', title: 'Revisar extintores', kind: 'Lembrete', date: d(0), start: '', end: '' },
     ],
     checklists: [],
+    services: [
+      { id: 'sv1', name: '2027 LOCAÇÃO CASAMENTO ESPAÇO SUNSET (SÁBADO)', kind: 'Serviço', price: 16600, eventType: 'Casamento', active: true, createdAt: d(-60),
+        details: 'Espaço Sunset Festas & Eventos - Salões integrados à natureza, climatizados. Capacidade para até 400 pessoas.\n\nItens inclusos neste orçamento:\n• Salões climatizados\n• Espaço da noiva e suíte para noivo\n• Área para cerimônia ao ar livre\n• Mesas e cadeiras Tiffany\n• Estacionamento próprio (até 95 carros)\n• Duração: 7 horas' },
+      { id: 'sv2', name: '2027 LOCAÇÃO CASAMENTO ESPAÇO SUNSET (SEXTA)', kind: 'Serviço', price: 14800, eventType: 'Casamento', active: true, createdAt: d(-60),
+        details: 'Itens inclusos neste orçamento:\n• Salões climatizados\n• Espaço da noiva e suíte para noivo\n• Duração: 7 horas' },
+      { id: 'sv3', name: '2027 LOCAÇÃO DEBUTANTE ESPAÇO SUNSET (SÁBADO)', kind: 'Serviço', price: 16600, eventType: '15 Anos', active: true, createdAt: d(-60), details: 'Itens inclusos neste orçamento:\n• Salões climatizados\n• Espaço da debutante\n• Duração: 6 horas' },
+      { id: 'sv4', name: 'GERADOR EM STAND-BY 2027', kind: 'Produto', price: 1600, active: true, createdAt: d(-60), details: '' },
+      { id: 'sv5', name: 'Hora adicional', kind: 'Serviço', price: 1500, active: true, createdAt: d(-60), details: '' },
+    ],
     quotes: [
       { id: 'q1', number: 1, status: 'Enviado', leadId: 'l4', name: 'Marcos & Paula', phone: '(19) 99777-8899', eventType: 'Casamento', eventDate: d(300), startTime: '17:00', durationHours: 6, guests: 180,
         items: [{ id: 'qi1', description: 'Locação do espaço (6 horas)', qty: 1, price: 18000, details: 'Salão, área externa, mesas e cadeiras, estacionamento e equipe de apoio.' }, { id: 'qi2', description: 'Hora adicional', qty: 1, price: 1500, details: '' }, { id: 'qi3', description: 'Gerador', qty: 1, price: 1500, details: '' }],

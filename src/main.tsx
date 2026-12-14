@@ -11,6 +11,7 @@ import Dashboard from './pages/Dashboard';
 import Agenda from './pages/Agenda';
 import Funil from './pages/Funil';
 import Orcamentos, { OrcamentoForm } from './pages/Orcamentos';
+import Servicos from './pages/Servicos';
 import Estoque from './pages/Estoque';
 import Checklist from './pages/Checklist';
 import Contratos, { ContratoForm } from './pages/Contratos';
@@ -59,6 +60,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="funil" element={<Funil />} />
                 <Route path="orcamentos" element={<Orcamentos />} />
                 <Route path="orcamentos/:id" element={<OrcamentoForm />} />
+                <Route path="servicos" element={<Servicos />} />
                 <Route path="agenda" element={<Agenda />} />
                 <Route path="contratos" element={<Contratos />} />
                 <Route path="contratos/:id" element={<ContratoForm />} />

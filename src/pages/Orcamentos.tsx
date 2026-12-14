@@ -10,7 +10,8 @@ import { buildQuotePdf } from '../lib/quotePdf';
 import { EVENT_TYPES, QUOTE_STATUS, type Client, type Contract, type Lead, type LeadStage, type Quote, type QuoteStatus } from '../lib/types';
 import { Card, Confirm, Empty, Field, Input, Modal, NumberInput, PageHeader, Search, Select, Stat, TextArea } from '../components/ui';
 import SendPdfWhatsapp from '../components/SendPdfWhatsapp';
-import { loadMeCatalog, refreshMeCatalog, type MeCatalog, type MeTemplate } from '../lib/meeventos';
+import { loadMeCatalog, refreshMeCatalog } from '../lib/meeventos';
+import { servicesFromMe } from '../lib/services';
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const digits = (s: string) => s.replace(/\D/g, '');
@@ -104,51 +105,55 @@ const asItem = (t: { description?: string; name?: string; qty?: number; price: n
 /** Só a linha em branco do começo (nada escrito de verdade): o primeiro modelo escolhido entra no lugar dela. */
 const isBlank = (items: Item[]) => items.every((i) => !i.details?.trim() && (!i.description.trim() || i.description === 'Locação do espaço'));
 
+/** Modelo que pode entrar no orçamento (serviço cadastrado na tela Serviços). */
+type Tpl = { id: string; name: string; price: number; details: string; eventType?: string };
+
 /** Palavras do nome do modelo que combinam com o evento (tipo e dia da semana). */
 const TYPE_WORD: Record<string, string> = { Casamento: 'CASA', '15 Anos': '15 ANOS|DEBUTANTE', 'Aniversário': 'ANIVERS', Formatura: 'FORMATURA', Corporativo: 'CORPORATIVO' };
 const DAY_WORD = ['DOM', 'SEG', 'SEG', 'SEG', 'SEG', 'SEX', 'S[AÁ]B'];
-function templateScore(t: MeTemplate, q: Pick<Quote, 'eventType' | 'eventDate'>) {
+function templateScore(t: Tpl, q: Pick<Quote, 'eventType' | 'eventDate'>) {
   const n = t.name.toUpperCase();
   const year = (q.eventDate ?? todayISO()).slice(0, 4);
   let s = 0;
   if (n.includes(year)) s += 4; else if (/20\d\d/.test(n)) s -= 2;
-  if (TYPE_WORD[q.eventType] && new RegExp(TYPE_WORD[q.eventType]).test(n)) s += 3;
+  if (t.eventType ? t.eventType === q.eventType : TYPE_WORD[q.eventType] && new RegExp(TYPE_WORD[q.eventType]).test(n)) s += 3;
   if (q.eventDate && new RegExp(DAY_WORD[new Date(`${q.eventDate}T12:00:00`).getDay()]).test(n)) s += 2;
   return s;
 }
 
-/** Janela para escolher um modelo de orçamento do Me Eventos (nome, valor e o que está incluso). */
-function MeTemplates({ quote, catalog, onCatalog, onPick }: {
-  quote: Quote; catalog: MeCatalog | null; onCatalog: (c: MeCatalog | null) => void; onPick: (t: MeTemplate) => void;
+/** Janela para escolher um serviço cadastrado (nome, valor e o que está incluso). */
+function ServicePicker({ quote, items, onRefresh, onPick }: {
+  quote: Quote; items: Tpl[]; onRefresh: () => Promise<string>; onPick: (t: Tpl) => void;
 }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState('');
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
   const [err, setErr] = useState('');
   const refresh = useCallback(async () => {
-    setBusy(true); setErr('');
-    try { onCatalog(await refreshMeCatalog()); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
-  }, [onCatalog]);
-  useEffect(() => { if (!catalog?.items.length) void refresh(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    setBusy(true); setErr(''); setNote('');
+    try { setNote(await onRefresh()); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }, [onRefresh]);
 
   const list = useMemo(() => {
     const t = norm(q);
-    return (catalog?.items ?? [])
+    return items
       .filter((x) => !t || t.split(/\s+/).every((w) => norm(`${x.name} ${x.details}`).includes(w)))
       .map((x) => ({ x, s: templateScore(x, quote) + (t && t.split(/\s+/).every((w) => norm(x.name).includes(w)) ? 20 : 0) }))
       .sort((a, b) => b.s - a.s || a.x.name.localeCompare(b.x.name, 'pt-BR'));
-  }, [catalog, q, quote]);
+  }, [items, q, quote]);
   const best = list[0]?.s ?? 0;
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <Search value={q} onChange={setQ} placeholder="Buscar: casamento sábado 2027…" />
-        <button className="btn-ghost h-9 px-2 text-xs" onClick={refresh} disabled={busy}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Atualizar do Me Eventos</button>
+        <button className="btn-ghost h-9 px-2 text-xs" onClick={refresh} disabled={busy}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Trazer novos do Me Eventos</button>
+        <Link to="/servicos" className="btn-ghost h-9 px-2 text-xs text-primary">Editar serviços</Link>
       </div>
       {err && <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{err}</p>}
-      {catalog?.at && <p className="text-xs text-muted">{catalog.items.length} modelos · atualizados em {dateBR(catalog.at.slice(0, 10))}. Os que combinam com o tipo, o ano e o dia da semana do evento aparecem primeiro.</p>}
-      {busy && !catalog && <p className="text-sm text-muted">Buscando os modelos no Me Eventos…</p>}
+      {note && <p className="rounded-md bg-ok/10 px-3 py-2 text-sm text-ok" role="status">{note}</p>}
+      <p className="text-xs text-muted">{items.length} serviços ativos. Os que combinam com o tipo, o ano e o dia da semana do evento aparecem primeiro.</p>
       <ul className="max-h-[60vh] divide-y divide-line overflow-y-auto rounded-md border border-line">
         {list.map(({ x, s }) => (
           <li key={x.id} className="p-3">
@@ -162,7 +167,7 @@ function MeTemplates({ quote, catalog, onCatalog, onPick }: {
             {open === x.id && x.details && <p className="mt-2 whitespace-pre-line rounded-md bg-soft p-3 text-xs">{x.details}</p>}
           </li>
         ))}
-        {!list.length && !busy && <li className="p-4 text-sm text-muted">{catalog?.items.length ? 'Nenhum modelo encontrado.' : 'Nenhum modelo ainda. Clique em "Atualizar do Me Eventos".'}</li>}
+        {!list.length && !busy && <li className="p-4 text-sm text-muted">{items.length ? 'Nenhum serviço encontrado.' : <>Nenhum serviço cadastrado. Clique em "Trazer novos do Me Eventos" ou cadastre na tela <Link to="/servicos" className="font-semibold text-primary">Serviços</Link>.</>}</li>}
       </ul>
     </div>
   );
@@ -179,7 +184,7 @@ function QuoteEditor() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { quotes, leads, clients, contracts, company, save, remove, role, nextContractNumber } = useStore();
+  const { quotes, leads, clients, contracts, services, company, save, saveMany, remove, role, nextContractNumber } = useStore();
   const existing = id && id !== 'novo' ? quotes.find((x) => x.id === id) : undefined;
   const lead0 = leads.find((l) => l.id === params.get('lead'));
 
@@ -195,27 +200,34 @@ function QuoteEditor() {
   const [msg, setMsg] = useState('');
   const [send, setSend] = useState<Quote | null>(null);
   const [del, setDel] = useState(false);
-  const [meCatalog, setMeCatalog] = useState<MeCatalog | null>(null);
   const [picker, setPicker] = useState(false);
   const set = <K extends keyof Quote>(key: K, v: Quote[K]) => { setK((p) => ({ ...p, [key]: v })); setMsg(''); setErr(''); };
   const setItem = (i: number, patch: Partial<Quote['items'][number]>) => set('items', k.items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
-  useEffect(() => { loadMeCatalog().then(setMeCatalog).catch(() => {}); }, []);
+  // Serviços ativos da tela Serviços (os modelos novos do Me Eventos entram lá sozinhos).
+  const templates = useMemo<Tpl[]>(() => services.filter((s) => s.active && !s.deleted), [services]);
+  const importMe = useCallback(async (fresh: boolean) => {
+    const cat = fresh ? await refreshMeCatalog() : await loadMeCatalog();
+    const add = servicesFromMe(cat?.items ?? [], services, todayISO());
+    if (add.length) await saveMany('services', add);
+    return add.length ? `${add.length} serviço(s) novo(s) do Me Eventos.` : 'Nenhum modelo novo no Me Eventos.';
+  }, [services, saveMany]);
+  useEffect(() => { importMe(false).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Serviços já usados em outros orçamentos e contratos, e os modelos do Me Eventos (para escolher sem digitar de novo).
   const catalog = useMemo(() => {
     const m = new Map<string, { price: number; details?: string }>();
-    for (const t of meCatalog?.items ?? []) m.set(t.name, { price: t.price, details: t.details });
+    for (const t of templates) m.set(t.name, { price: t.price, details: t.details });
     for (const src of [...contracts, ...quotes].sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '')))
       for (const it of src.items) if (it.description.trim() && it.price) m.set(it.description.trim(), { price: it.price, details: it.details });
     return m;
-  }, [contracts, quotes, meCatalog]);
+  }, [contracts, quotes, templates]);
 
 
-  const pickTemplate = (t: MeTemplate) => {
+  const pickTemplate = (t: Tpl) => {
     setK((p) => ({ ...p, items: isBlank(p.items) ? [asItem(t)] : [...p.items, asItem(t)] }));
     setPicker(false);
-    setMsg(`"${t.name}" adicionado com a descrição do Me Eventos.`);
+    setMsg(`"${t.name}" adicionado com a descrição.`);
   };
 
   // O PDF do envio é montado do orçamento como estava ao abrir a janela.
@@ -334,7 +346,7 @@ function QuoteEditor() {
 
           <Card title="Serviços e valores">
             <div className="mb-3 flex flex-wrap gap-2">
-              <button className="btn-outline h-9 text-xs" onClick={() => setPicker(true)}><Library className="h-4 w-4" /> Modelos do Me Eventos</button>
+              <button className="btn-outline h-9 text-xs" onClick={() => setPicker(true)}><Library className="h-4 w-4" /> Escolher dos serviços</button>
             </div>
             <datalist id="servicos">{[...catalog.keys()].map((d) => <option key={d} value={d} />)}</datalist>
             <div className="overflow-x-auto">
@@ -394,8 +406,8 @@ function QuoteEditor() {
         {send && <SendPdfWhatsapp build={build} phone={send.phone} onDone={(m) => { setSend(null); if (m) setMsg(m); }} onSent={markSent}
           message={`Olá${first ? `, ${first}` : ''}! Segue o orçamento nº ${send.number} para o seu ${send.eventType.toLowerCase()}${send.eventDate ? ` no dia ${dateBR(send.eventDate)}` : ''} no ${company.name}. Ele é válido até ${dateBR(send.validUntil)}. Qualquer dúvida estou à disposição!`} />}
       </Modal>
-      <Modal open={picker} title="Modelos de orçamento do Me Eventos" onClose={() => setPicker(false)}>
-        {picker && <MeTemplates quote={k} catalog={meCatalog} onCatalog={setMeCatalog} onPick={pickTemplate} />}
+      <Modal open={picker} title="Escolher dos serviços" onClose={() => setPicker(false)}>
+        {picker && <ServicePicker quote={k} items={templates} onRefresh={() => importMe(true)} onPick={pickTemplate} />}
       </Modal>
       <Confirm open={del} title="Apagar orçamento" message={<>Apagar o orçamento nº {k.number}?</>} onCancel={() => setDel(false)} onConfirm={() => { remove('quotes', k.id); navigate('/orcamentos'); }} />
     </>

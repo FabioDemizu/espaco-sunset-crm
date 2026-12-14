@@ -440,3 +440,22 @@ export function mapCatalog(products) {
     .filter((p) => p.name)
     .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
+
+const SERVICE_TYPES = [[/CASAMENTO|CASAR/, 'Casamento'], [/DEBUTANTE|15 ANOS/, '15 Anos'], [/ANIVERS/, 'Aniversário'], [/FORMATURA/, 'Formatura'], [/CORPORATIVO/, 'Corporativo']];
+export const serviceEventType = (name) => SERVICE_TYPES.find(([r]) => r.test(str(name).toUpperCase()))?.[1];
+
+/**
+ * Modelos do Me Eventos que ainda não estão na tela Serviços do CRM. Só acrescenta: o que foi editado,
+ * duplicado ou excluído no CRM fica como está (o excluído fica guardado com deleted, então não volta).
+ */
+export function planServices(catalog, services, today) {
+  const have = new Set(services.map((s) => s.id));
+  const haveMe = new Set(services.map((s) => s.meId).filter(Boolean));
+  return catalog
+    .filter((t) => !have.has(`me-s-${t.id}`) && !haveMe.has(t.id))
+    .map((t) => {
+      const s = { id: `me-s-${t.id}`, meId: t.id, name: t.name, kind: /GERADOR/i.test(t.name) ? 'Produto' : 'Serviço', price: t.price, details: t.details, eventType: serviceEventType(t.name), active: true, createdAt: today };
+      if (!s.eventType) delete s.eventType;
+      return s;
+    });
+}

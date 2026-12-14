@@ -7,7 +7,7 @@
 //   MEEVENTOS_URL    endereço do sistema (padrão https://app6.meeventos.com.br/espacosunset)
 //   CRON_SECRET      qualquer texto longo; a Vercel usa para chamar a sincronização diária
 import { createClient } from '@supabase/supabase-js';
-import { API_PATH, mapCatalog, planLeads, planSync } from './_meeventos.js';
+import { API_PATH, mapCatalog, planServices, planLeads, planSync } from './_meeventos.js';
 
 const clean = (v) => String(v || '').trim().replace(/^['"`]+|['"`]+$/g, '').trim();
 function normalizeUrl(raw) {
@@ -123,7 +123,17 @@ export async function runSync(admin, { base, token, trigger }) {
     await removeRows(admin, 'receivables', [...removes, ...plan.planilhaRemoves]);
     if (plan.planilhaRemoves.length) await setSetting(admin, 'meeventos_replaced', plan.replaced);
 
-    // 3) Orçamentos → funil de vendas (tabela leads; se ainda não existe, só avisa).
+    // 3) Modelos novos do Me Eventos → tela Serviços (tabela services; se ainda não existe, só avisa).
+    let services = 0; let servicesNote = '';
+    try {
+      const rows = planServices(mapCatalog(me['products-services']), await readAll(admin, 'services'), started.slice(0, 10));
+      await upsertRows(admin, 'services', rows);
+      services = rows.length;
+    } catch (e) {
+      servicesNote = /services/.test(e.message) && /exist|find|schema/i.test(e.message) ? 'Rode o arquivo supabase/009_servicos.sql no Supabase para os modelos aparecerem na tela Serviços.' : e.message;
+    }
+
+    // 4) Orçamentos → funil de vendas (tabela leads; se ainda não existe, só avisa).
     let leads = 0; let leadsNote = '';
     try {
       const contracts = [...crm.contracts.filter((c) => !plan.contracts.some((k) => k.id === c.id)), ...plan.contracts];
@@ -139,8 +149,8 @@ export async function runSync(admin, { base, token, trigger }) {
     const result = {
       ok: true, at: new Date().toISOString(), trigger,
       fetched: Object.fromEntries(Object.entries(me).map(([k, v]) => [k, v.length])),
-      saved: { clients: plan.clients.length, contracts: plan.contracts.length, receivables: plan.receivables.length, removed: removes.length, planilha: plan.planilhaRemoves.length, leads, catalog: me['products-services'].length },
-      raw, leadsNote, leftovers: plan.leftovers, conflicts: plan.conflicts,
+      saved: { clients: plan.clients.length, contracts: plan.contracts.length, receivables: plan.receivables.length, removed: removes.length, planilha: plan.planilhaRemoves.length, leads, catalog: me['products-services'].length, services },
+      raw, leadsNote, servicesNote, leftovers: plan.leftovers, conflicts: plan.conflicts,
     };
     await setSetting(admin, 'meeventos', { ...state, enabled: state.enabled ?? true, last: result });
     return result;
