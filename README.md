@@ -156,9 +156,9 @@ Rode uma vez no Supabase o arquivo `supabase/007_checklist.sql`.
 
 ## Orçamentos
 
-Tela **Orçamentos** (Comercial): monta a proposta (para quem, evento, serviços e valores, desconto, condições de
-pagamento e validade), gera o **PDF** com a marca e **envia pelo WhatsApp**. Avisa se a data já tem contrato.
-Os serviços já usados aparecem como sugestão ao digitar. Condições e validade padrão ficam em **Configurações**.
+Tela **Orçamentos** (Comercial): monta a proposta (para quem, evento, serviços e valores, desconto e validade; as condições e os
+dados de pagamento ficam só no contrato), gera o **PDF** com a marca e **envia pelo WhatsApp**. Avisa se a data já tem contrato.
+Os serviços já usados aparecem como sugestão ao digitar. A validade padrão fica em **Configurações**.
 
 - Ligado ao **Funil de vendas**: o botão **Fazer orçamento** no interessado abre a proposta preenchida; ao enviar,
   o interessado vai para "Proposta enviada" com o valor. Orçamento feito sem interessado cria um no funil.

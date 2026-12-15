@@ -101,14 +101,13 @@ export async function buildQuotePdf(q: Quote, company: Company): Promise<Contrac
   font(13, true, [255, 255, 255]); doc.text(brl(total), W - M - 4, y + 1.8, { align: 'right' });
   y += 12;
 
-  if (q.terms.trim()) { section('Condições de pagamento'); for (const p of q.terms.trim().split(/\n+/)) { para(p); y += 1; } }
-  if (company.paymentInfo?.trim()) { section('Dados para pagamento'); para(company.paymentInfo.trim(), 9, false, MUTED); }
+  // Condições e dados de pagamento ficam só no contrato.
   if (q.notes?.trim()) { section('Observações'); para(q.notes.trim()); }
 
   ensure(22); y += 4;
   doc.setFillColor(248, 243, 233); doc.roundedRect(M, y, CW, 15, 2, 2, 'F');
   font(9.5, true); doc.text(`Proposta válida até ${dateBR(q.validUntil)}.`, M + 5, y + 6);
-  font(8.5, false, MUTED); doc.text('A data do evento só fica reservada após a assinatura do contrato e o pagamento do sinal.', M + 5, y + 11);
+  font(8.5, false, MUTED); doc.text('A data do evento só fica reservada após a assinatura do contrato.', M + 5, y + 11);
   y += 22;
   if (q.seller) { ensure(10); para(`Atendimento: ${q.seller}${company.phone ? `  ·  ${company.phone}` : ''}`, 9, false, MUTED); }
 

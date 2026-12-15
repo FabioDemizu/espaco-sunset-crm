@@ -193,7 +193,7 @@ function QuoteEditor() {
     name: lead0?.name ?? '', phone: lead0?.phone ?? '', email: lead0?.email, eventType: lead0?.eventType ?? 'Casamento', eventDate: lead0?.eventDate,
     startTime: '', durationHours: 6, guests: lead0?.guests,
     items: [{ id: newId(), description: 'Locação do espaço', qty: 1, price: lead0?.value ?? 0, details: '' }],
-    discount: 0, terms: company.quoteTerms, validUntil: plusDaysISO(Number(company.quoteValidity) || 15),
+    discount: 0, terms: '', validUntil: plusDaysISO(Number(company.quoteValidity) || 15),
     notes: '', seller: lead0?.seller || user?.name, createdAt: todayISO(),
   });
   const [err, setErr] = useState('');
@@ -376,9 +376,8 @@ function QuoteEditor() {
             </div>
           </Card>
 
-          <Card title="Condições">
+          <Card title="Validade e observações">
             <div className="grid gap-3 sm:grid-cols-6">
-              <div className="sm:col-span-6"><Field label="Condições de pagamento"><TextArea rows={3} value={k.terms} onChange={(e) => set('terms', e.target.value)} /></Field></div>
               <div className="sm:col-span-2"><Field label="Válido até"><Input type="date" value={k.validUntil} onChange={(e) => set('validUntil', e.target.value)} /></Field></div>
               <div className="sm:col-span-2"><Field label="Vendedor(a)"><Input value={k.seller ?? ''} onChange={(e) => set('seller', e.target.value)} /></Field></div>
               <div className="sm:col-span-6"><Field label="Observações (saem na proposta)"><TextArea rows={2} value={k.notes ?? ''} onChange={(e) => set('notes', e.target.value)} placeholder="Ex.: valor especial para sexta-feira; decoração por conta do cliente…" /></Field></div>
